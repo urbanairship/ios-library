@@ -44,6 +44,7 @@ struct AssetCacheManagerTest {
         var onMoveAsset: ((_ tempURL: URL, _ cacheURL: URL) throws -> ())?
         var onAssetItemExists: ((_ cacheURL: URL) -> Bool )?
         var onClearAssets: ((_ cacheURL: URL) -> ())?
+        var onRemoveAssets: ((_ cacheURL: URL, _ keeping: Set<String>) -> ())?
 
         var rootDirectory: URL?
 
@@ -73,6 +74,10 @@ struct AssetCacheManagerTest {
 
         func clearAssets(cacheURL: URL) throws {
             self.onClearAssets?(cacheURL)
+        }
+
+        func removeAssets(in cacheURL: URL, keeping filenames: Set<String>) throws {
+            self.onRemoveAssets?(cacheURL, filenames)
         }
     }
 
@@ -424,6 +429,35 @@ struct AssetCacheManagerTest {
         #expect(!FileManager.default.fileExists(atPath: tempURL.path), "The temp file should be removed when the move fails")
     }
 
+    /// Tests that files not in the new asset list are removed from the identifier's directory
+    @Test
+    func testStaleAssetsRemovedOnRecache() async throws {
+        let rootPathComponent = "testCacheStale-\(UUID().uuidString)"
+        let fileManager = DefaultAssetFileManager(rootPathComponent: rootPathComponent)
+        let downloader = TestAssetDownloader()
+        downloader.customDownloadHandler = { _ in
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try Data("asset".utf8).write(to: url)
+            return url
+        }
+
+        let oldURL = URL(string: "http://airship.com/old")!
+        let newURL = URL(string: "http://airship.com/new")!
+
+        let first = AssetCacheManager(assetDownloader: downloader, assetFileManager: fileManager)
+        let oldAssets = try await first.cacheAssets(identifier: "schedule", assets: [oldURL.absoluteString])
+        #expect(oldAssets.isCached(remoteURL: oldURL))
+
+        // A new manager has no in-memory task for the identifier, like after a relaunch
+        let second = AssetCacheManager(assetDownloader: downloader, assetFileManager: fileManager)
+        let newAssets = try await second.cacheAssets(identifier: "schedule", assets: [newURL.absoluteString])
+
+        #expect(newAssets.isCached(remoteURL: newURL))
+        #expect(!newAssets.isCached(remoteURL: oldURL), "Files not in the new asset list should be removed")
+
+        await second.clearCache(identifier: "schedule")
+    }
+
     /// Tests that a path-traversal identifier cannot be used to delete files outside the cache root
     @Test
     func testClearCacheRejectsPathTraversal() async throws {
@@ -445,11 +479,5 @@ struct AssetCacheManagerTest {
 
         /// Cleanup
         try? FileManager.default.removeItem(at: victimFile)
-    }
-}
-
-fileprivate extension URL {
-    var assetFilename: String {
-        return AirshipUtils.sha256Hash(input: self.path)
     }
 }

@@ -81,8 +81,16 @@ public struct DefaultAssetFileManager: AssetFileManager, Sendable {
         try fileManager.removeItem(at: cacheURL)
     }
 
+    public func removeAssets(in cacheURL: URL, keeping filenames: Set<String>) throws {
+        guard fileManager.fileExists(atPath: cacheURL.path) else { return }
+        let items = try fileManager.contentsOfDirectory(atPath: cacheURL.path)
+        for item in items where !filenames.contains(item) {
+            try? fileManager.removeItem(at: cacheURL.appendingPathComponent(item))
+        }
+    }
+
     // MARK: Helpers
-    
+
     private func ensureCacheRootDirectory(rootPathComponent: String) throws -> URL {
         let baseURL: URL
         switch rootLocation {

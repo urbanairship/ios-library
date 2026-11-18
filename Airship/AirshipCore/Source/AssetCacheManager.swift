@@ -29,6 +29,9 @@ public protocol AssetFileManager: Sendable {
 
     /// Clears all assets corresponding to the provided identifier
     func clearAssets(cacheURL: URL) throws
+
+    /// Removes every item in the cache directory whose file name is not in `keeping`
+    func removeAssets(in cacheURL: URL, keeping filenames: Set<String>) throws
 }
 
 /// - NOTE: For internal use only. :nodoc:
@@ -103,6 +106,14 @@ public actor AssetCacheManager: AssetCacheManagerProtocol {
             let cacheDirectory = try assetFileManager.ensureCacheDirectory(identifier: identifier)
 
             let cachedAssets = AirshipCachedAssets(directory: cacheDirectory, assetFileManager: assetFileManager)
+
+            // Drop files left over from a previous asset list prepared under the same identifier
+            let expectedFilenames = Set(assetURLs.map { $0.assetFilename })
+            do {
+                try assetFileManager.removeAssets(in: cacheDirectory, keeping: expectedFilenames)
+            } catch {
+                AirshipLogger.debug("Unable to remove stale assets for identifier: \(identifier) with error:\(error)")
+            }
 
             try await withThrowingTaskGroup(of: Void.self) { [downloadSemaphore] group in
                 for asset in assetURLs {
