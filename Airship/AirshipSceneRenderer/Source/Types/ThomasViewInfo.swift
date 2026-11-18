@@ -29,6 +29,7 @@ indirect enum ThomasViewInfo: ThomasSerializable {
     case checkboxController(CheckboxController)
     case radioInput(RadioInput)
     case radioInputController(RadioInputController)
+    case dropdownInput(DropdownInput)
     case textInput(TextInput)
     case score(Score)
     case npsController(NPSController)
@@ -68,6 +69,7 @@ indirect enum ThomasViewInfo: ThomasSerializable {
         case checkboxController = "checkbox_controller"
         case radioInput = "radio_input"
         case radioInputController = "radio_input_controller"
+        case dropdownInput = "dropdown_input"
         case textInput = "text_input"
         case score
         case npsController = "nps_form_controller"
@@ -131,6 +133,7 @@ indirect enum ThomasViewInfo: ThomasSerializable {
         case .checkboxController: .checkboxController(try CheckboxController(from: decoder))
         case .radioInput: .radioInput(try RadioInput(from: decoder))
         case .radioInputController: .radioInputController(try RadioInputController(from: decoder))
+        case .dropdownInput: .dropdownInput(try DropdownInput(from: decoder))
         case .textInput: .textInput(try TextInput(from: decoder))
         case .score: .score(try Score(from: decoder))
         case .npsController: .npsController(try NPSController(from: decoder))
@@ -181,6 +184,7 @@ indirect enum ThomasViewInfo: ThomasSerializable {
         case .checkboxController(let info): try info.encode(to: encoder)
         case .radioInput(let info): try info.encode(to: encoder)
         case .radioInputController(let info): try info.encode(to: encoder)
+        case .dropdownInput(let info): try info.encode(to: encoder)
         case .textInput(let info): try info.encode(to: encoder)
         case .score(let info): try info.encode(to: encoder)
         case .npsController(let info): try info.encode(to: encoder)
@@ -1960,6 +1964,138 @@ indirect enum ThomasViewInfo: ThomasSerializable {
                 case identifier
                 case view
                 case attributeName = "attribute_name"
+                case type
+            }
+        }
+    }
+
+    /// A single-selection form input that shows its options in a drop down menu.
+    /// Reports its selection the same way a radio input controller does.
+    struct DropdownInput: BaseInfo {
+        var commonProperties: CommonViewProperties
+        var commonOverrides: CommonViewOverrides?
+        var properties: Properties
+        var accessible: ThomasAccessibleInfo
+        var validation: ThomasValidationInfo
+
+        func encode(to encoder: any Encoder) throws {
+            try encoder.encode(
+                properties: commonProperties, properties, accessible, validation,
+                overrides: commonOverrides
+            )
+        }
+
+        init(from decoder: any Decoder) throws {
+            self.commonProperties = try decoder.decodeProperties()
+            self.properties = try decoder.decodeProperties()
+            self.accessible = try decoder.decodeProperties()
+            self.validation = try decoder.decodeProperties()
+            self.commonOverrides = try decoder.decodeOverrides()
+        }
+
+        struct Option: ThomasSerializable, Hashable {
+            /// Reported when the option is picked. Must be unique among the options.
+            var reportingValue: AirshipJSON
+            /// Shown in the menu and when selected. Used when no `ref` or `refs` key resolves.
+            var label: String
+            /// A localization key for the label.
+            var ref: String?
+            /// Localization keys for the label, the first that resolves is used. Takes
+            /// precedence over `ref`.
+            var refs: [String]?
+            var attributeValue: ThomasAttributeValue?
+
+            /// Where the option falls among the others: options appear, and are read, in ascending
+            /// `order`, list order among equal ones. Defaults to 0.
+            var order: Int?
+
+            enum CodingKeys: String, CodingKey {
+                case reportingValue = "reporting_value"
+                case label
+                case ref
+                case refs
+                case attributeValue = "attribute_value"
+                case order
+            }
+        }
+
+        enum SelectionMode: String, ThomasSerializable {
+            case single
+            /// Reserved for a multi-select variant. It is not drawn yet, so it behaves as `single`.
+            case multiple
+        }
+
+        /// Where a dropdown's options come from.
+        enum Options: ThomasSerializable {
+            /// The options are listed inline.
+            case `default`([Option])
+            /// A built-in list the host resolves by name, e.g. `us_states`.
+            case preset(String)
+
+            private enum CodingKeys: String, CodingKey {
+                case type
+                case options
+                case preset
+            }
+
+            private enum SourceType: String, Codable {
+                case `default`
+                case preset
+            }
+
+            init(from decoder: any Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                switch try container.decode(SourceType.self, forKey: .type) {
+                case .default:
+                    self = .default(try container.decode([Option].self, forKey: .options))
+                case .preset:
+                    self = .preset(try container.decode(String.self, forKey: .preset))
+                }
+            }
+
+            func encode(to encoder: any Encoder) throws {
+                var container = encoder.container(keyedBy: CodingKeys.self)
+                switch self {
+                case .default(let options):
+                    try container.encode(SourceType.default, forKey: .type)
+                    try container.encode(options, forKey: .options)
+                case .preset(let preset):
+                    try container.encode(SourceType.preset, forKey: .type)
+                    try container.encode(preset, forKey: .preset)
+                }
+            }
+        }
+
+        struct Properties: ThomasSerializable {
+            let type: ViewType = .dropdownInput
+            var identifier: String
+            var attributeName: ThomasAttributeName?
+
+            /// Shown while nothing is selected.
+            var placeholder: String?
+            var textAppearance: ThomasTextAppearance
+
+            /// Defaults to `single`.
+            var selectionMode: SelectionMode?
+            var options: Options
+
+            /// Shows the options in a seeded-random order. `order` still applies on top of the
+            /// shuffle, so an option at a higher `order` stays after the rest.
+            var randomizeOptions: Bool?
+
+            /// The `reporting_value` of the option that starts selected. Ignored when
+            /// it matches no option or when a previous selection is restored.
+            var defaultValue: AirshipJSON?
+
+            enum CodingKeys: String, CodingKey {
+                case identifier
+                case attributeName = "attribute_name"
+                case placeholder = "place_holder"
+                case textAppearance = "text_appearance"
+                case selectionMode = "selection_mode"
+                case options
+                case randomizeOptions = "randomize_options"
+                case defaultValue = "default_value"
                 case type
             }
         }

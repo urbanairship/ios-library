@@ -1,0 +1,213 @@
+# Drop down question
+#
+# Exercises the `dropdown_input` view:
+#   - A required drop down with a placeholder. Submit stays disabled until an option is chosen.
+#   - An optional drop down that also writes an attribute (`attribute_name` + per-option `attribute_value`).
+#   - The selected `reporting_value` is submitted in the form result like a radio input.
+#   - A `form_input` event handler copies the selection into `heard_about_us` state, and picking
+#     "Other" reveals a note under the first drop down.
+#   - A required drop down whose options come from the bundled `us_states` preset
+#     (`options: { type: preset, preset: us_states }`) instead of an inline list.
+#   - `default_value` preselects the option whose `reporting_value` matches (the color drop down).
+#
+# View shape:
+#   type: dropdown_input
+#   identifier: <string>
+#   required: <bool>              # standard validation
+#   place_holder: <string>         # shown while nothing is selected
+#   attribute_name: <attribute>   # optional
+#   default_value: <json>         # optional, reporting_value of the option that starts selected
+#   text_appearance: { ... }      # same as text_input
+#   selection_mode: single        # optional, only single is drawn
+#   randomize_options: <bool>     # optional, seeded shuffle; `order` still applies
+#   options:
+#     type: default               # or `preset` with `preset: <name>`, not resolved on iOS yet
+#     options:
+#       - reporting_value: <json> # reported on submit
+#         label: <string>         # shown in the menu and when selected
+#         ref: <string>           # optional, localization key for the label
+#         refs: [<string>]        # optional, first key that resolves wins over `ref`
+#         attribute_value: <json> # optional
+#         order: <int>            # optional, ascending, default 0
+---
+version: 1
+presentation:
+  type: modal
+  dismiss_on_touch_outside: true
+  default_placement:
+    size:
+      width: 92%
+      height: auto
+      max_width: 480
+    position: { horizontal: center, vertical: center }
+    shade_color: { default: { hex: "#000000", alpha: 0.5 } }
+    border: { radius: 16 }
+    background_color: { default: { hex: "#FFFFFF", alpha: 1 } }
+view:
+  type: form_controller
+  identifier: dropdown_survey
+  response_type: user_feedback
+  submit: submit_event
+  validation_mode:
+    type: on_demand
+  view:
+    type: linear_layout
+    direction: vertical
+    items:
+      - size: { width: 100%, height: auto }
+        margin: { top: 24, start: 20, end: 20 }
+        view:
+          type: label
+          text: "Quick survey"
+          text_appearance:
+            font_size: 22
+            styles: [bold]
+            color: { default: { hex: "#1A1A1A", alpha: 1 } }
+            alignment: start
+
+      - size: { width: 100%, height: auto }
+        margin: { top: 20, start: 20, end: 20 }
+        view:
+          type: label
+          text: "How did you hear about us?"
+          text_appearance:
+            font_size: 15
+            styles: [bold]
+            color: { default: { hex: "#1A1A1A", alpha: 1 } }
+            alignment: start
+
+      - size: { width: 100%, height: 48 }
+        margin: { top: 8, start: 20, end: 20 }
+        view:
+          type: dropdown_input
+          identifier: heard_about_us
+          required: true
+          event_handlers:
+            - type: form_input
+              state_actions:
+                - type: set_form_value
+                  key: heard_about_us
+          place_holder: "Select an option"
+          text_appearance:
+            font_size: 15
+            alignment: start
+            color: { default: { hex: "#1A1A1A", alpha: 1 } }
+            place_holder_color: { default: { hex: "#999999", alpha: 1 } }
+          border:
+            stroke_width: 1
+            stroke_color: { default: { hex: "#CCCCCC", alpha: 1 } }
+            radius: 8
+          background_color: { default: { hex: "#F9F9F9", alpha: 1 } }
+          options:
+            type: default
+            options:
+              - reporting_value: search
+                label: "Search engine"
+              - reporting_value: friend
+                label: "A friend"
+              - reporting_value: social
+                label: "Social media"
+              - reporting_value: ad
+                label: "Advertisement"
+              - reporting_value: other
+                label: "Other"
+
+      - size: { width: 100%, height: auto }
+        margin: { top: 8, start: 20, end: 20 }
+        view:
+          type: label
+          text: "Thanks for the detail. Tell us more in your reply email."
+          text_appearance:
+            font_size: 13
+            color: { default: { hex: "#666666", alpha: 1 } }
+            alignment: start
+          visibility:
+            default: false
+            invert_when_state_matches:
+              scope: [heard_about_us]
+              value: { equals: other }
+
+      - size: { width: 100%, height: auto }
+        margin: { top: 20, start: 20, end: 20 }
+        view:
+          type: label
+          text: "Favorite color (optional)"
+          text_appearance:
+            font_size: 15
+            styles: [bold]
+            color: { default: { hex: "#1A1A1A", alpha: 1 } }
+            alignment: start
+
+      - size: { width: 100%, height: 48 }
+        margin: { top: 8, start: 20, end: 20 }
+        view:
+          type: dropdown_input
+          identifier: favorite_color
+          attribute_name: { channel: favorite_color }
+          place_holder: "Select a color"
+          default_value: green
+          text_appearance:
+            font_size: 15
+            alignment: start
+            color: { default: { hex: "#1A1A1A", alpha: 1 } }
+            place_holder_color: { default: { hex: "#999999", alpha: 1 } }
+          border:
+            stroke_width: 1
+            stroke_color: { default: { hex: "#CCCCCC", alpha: 1 } }
+            radius: 8
+          background_color: { default: { hex: "#F9F9F9", alpha: 1 } }
+          options:
+            type: default
+            options:
+              - { reporting_value: red, label: "Red", attribute_value: red }
+              - { reporting_value: green, label: "Green", attribute_value: green }
+              - { reporting_value: blue, label: "Blue", attribute_value: blue }
+
+      - size: { width: 100%, height: auto }
+        margin: { top: 20, start: 20, end: 20 }
+        view:
+          type: label
+          text: "Which state do you live in?"
+          text_appearance:
+            font_size: 15
+            styles: [bold]
+            color: { default: { hex: "#1A1A1A", alpha: 1 } }
+            alignment: start
+
+      - size: { width: 100%, height: 48 }
+        margin: { top: 8, start: 20, end: 20 }
+        view:
+          type: dropdown_input
+          identifier: state
+          required: true
+          place_holder: "Select a state"
+          text_appearance:
+            font_size: 15
+            alignment: start
+            color: { default: { hex: "#1A1A1A", alpha: 1 } }
+            place_holder_color: { default: { hex: "#999999", alpha: 1 } }
+          border:
+            stroke_width: 1
+            stroke_color: { default: { hex: "#CCCCCC", alpha: 1 } }
+            radius: 8
+          background_color: { default: { hex: "#F9F9F9", alpha: 1 } }
+          options:
+            type: preset
+            preset: us_states
+
+      - size: { width: 100%, height: 48 }
+        margin: { top: 24, bottom: 24, start: 20, end: 20 }
+        view:
+          type: label_button
+          identifier: submit
+          button_click: [form_submit, dismiss]
+          enabled: [form_validation]
+          background_color: { default: { hex: "#F26722", alpha: 1 } }
+          border: { radius: 8 }
+          label:
+            text: "Submit"
+            text_appearance:
+              font_size: 16
+              styles: [bold]
+              color: { default: { hex: "#FFFFFF", alpha: 1 } }
+              alignment: center

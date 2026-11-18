@@ -114,6 +114,7 @@ extension ThomasViewInfo {
         case .checkboxController(let info): (info.commonProperties, info.commonOverrides)
         case .radioInput(let info): (info.commonProperties, info.commonOverrides)
         case .radioInputController(let info): (info.commonProperties, info.commonOverrides)
+        case .dropdownInput(let info): (info.commonProperties, info.commonOverrides)
         case .textInput(let info): (info.commonProperties, info.commonOverrides)
         case .score(let info): (info.commonProperties, info.commonOverrides)
         case .npsController(let info): (info.commonProperties, info.commonOverrides)
@@ -160,6 +161,7 @@ extension ThomasViewInfo {
         case .storyIndicator(_): nil
         case .checkbox(_): nil
         case .radioInput(_): nil
+        case .dropdownInput(_): nil
         case .textInput(_): nil
         case .score(_): nil
         case .toggle(_): nil

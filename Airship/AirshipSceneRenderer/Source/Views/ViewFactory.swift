@@ -85,6 +85,8 @@ struct ViewFactory: Sendable {
             RadioInputController(info: info, constraints: constraints)
         case .radioInput(let info):
             RadioInput(info: info, constraints: constraints)
+        case .dropdownInput(let info):
+            DropdownInput(info: info, constraints: constraints)
         case .score(let info):
             Score(info: info, constraints: constraints)
         case .stateController(let info):

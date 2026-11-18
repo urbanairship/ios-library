@@ -2363,6 +2363,181 @@ struct ThomasViewModelTest {
     
 
     @Test
+    func dropdownInputModelCodable() throws {
+        let json = """
+        {
+          "type": "dropdown_input",
+          "identifier": "favorite_color",
+          "required": true,
+          "place_holder": "Select a color",
+          "selection_mode": "single",
+          "randomize_options": true,
+          "default_value": "green",
+          "attribute_name": {
+            "channel": "favorite_color"
+          },
+          "text_appearance": {
+            "font_size": 15,
+            "alignment": "start",
+            "color": {
+              "default": {
+                "type": "hex",
+                "hex": "#1A1A1A"
+              }
+            },
+            "place_holder_color": {
+              "default": {
+                "type": "hex",
+                "hex": "#999999"
+              }
+            }
+          },
+          "event_handlers": [
+            {
+              "type": "form_input",
+              "state_actions": [
+                {
+                  "type": "set_form_value",
+                  "key": "favorite_color"
+                }
+              ]
+            }
+          ],
+          "options": {
+            "type": "default",
+            "options": [
+              {
+                "reporting_value": "red",
+                "label": "Red",
+                "attribute_value": "red"
+              },
+              {
+                "reporting_value": "green",
+                "label": "Green",
+                "ref": "color_green",
+                "attribute_value": "green"
+              },
+              {
+                "reporting_value": 3,
+                "label": "Blue",
+                "refs": ["color_blue_region", "color_blue"]
+              },
+              {
+                "reporting_value": "none",
+                "label": "Prefer not to say",
+                "order": 1
+              }
+            ]
+          }
+        }
+        """
+
+        try decodeEncodeCompare(source: json, type: ThomasViewInfo.self)
+
+        guard case .dropdownInput(let info) = try JSONDecoder().decode(
+            ThomasViewInfo.self,
+            from: json.data(using: .utf8)!
+        ) else {
+            Issue.record("Expected a dropdown input")
+            return
+        }
+
+        #expect(info.properties.identifier == "favorite_color")
+        #expect(info.properties.placeholder == "Select a color")
+        #expect(info.properties.selectionMode == .single)
+        #expect(info.properties.randomizeOptions == true)
+        #expect(info.properties.defaultValue == .string("green"))
+        #expect(info.validation.isRequired == true)
+
+        guard case .default(let options) = info.properties.options else {
+            Issue.record("Expected default options")
+            return
+        }
+        #expect(options.map(\.reportingValue) == [.string("red"), .string("green"), .number(3), .string("none")])
+        #expect(options[0].attributeValue != nil)
+        #expect(options[1].ref == "color_green")
+        #expect(options[2].refs == ["color_blue_region", "color_blue"])
+        #expect(options[3].order == 1)
+    }
+
+    @Test
+    func dropdownInputPresetOptionsModelCodable() throws {
+        let json = """
+        {
+          "type": "dropdown_input",
+          "identifier": "state",
+          "text_appearance": {
+            "font_size": 15,
+            "color": {
+              "default": {
+                "type": "hex",
+                "hex": "#1A1A1A"
+              }
+            }
+          },
+          "options": {
+            "type": "preset",
+            "preset": "us_states"
+          }
+        }
+        """
+
+        try decodeEncodeCompare(source: json, type: ThomasViewInfo.self)
+
+        guard case .dropdownInput(let info) = try JSONDecoder().decode(
+            ThomasViewInfo.self,
+            from: json.data(using: .utf8)!
+        ) else {
+            Issue.record("Expected a dropdown input")
+            return
+        }
+
+        guard case .preset(let name) = info.properties.options else {
+            Issue.record("Expected preset options")
+            return
+        }
+        #expect(name == "us_states")
+        #expect(info.properties.selectionMode == nil)
+    }
+
+    @Test
+    func dropdownBundledPresets() throws {
+        let states = try #require(DropdownOptionPresets.options(named: "us_states"))
+        #expect(states.count == 59)
+        #expect(states.first?.reportingValue == .string("AL"))
+        #expect(states.first?.label == "Alabama")
+        #expect(Set(states.map(\.reportingValue)).count == states.count)
+        #expect(DropdownOptionPresets.options(named: "unknown") == nil)
+    }
+
+    @Test @MainActor
+    func dropdownInitialSelection() throws {
+        typealias Option = ThomasViewInfo.DropdownInput.Option
+        let options = [
+            Option(reportingValue: .string("red"), label: "Red"),
+            Option(reportingValue: .string("green"), label: "Green")
+        ]
+        func initial(
+            _ options: [Option],
+            _ stored: ThomasFormField.Value?,
+            _ defaultValue: AirshipJSON?
+        ) -> Option? {
+            DropdownInput.initialSelection(options: options, stored: stored, defaultValue: defaultValue)
+        }
+
+        // Nothing stored: the default applies, and an unknown default does not.
+        #expect(initial(options, nil, .string("green"))?.reportingValue == .string("green"))
+        #expect(initial(options, nil, .string("purple")) == nil)
+        #expect(initial(options, nil, nil) == nil)
+
+        // A stored value wins over the default.
+        #expect(initial(options, .radio(.string("red")), .string("green"))?.reportingValue == .string("red"))
+
+        // A stored "nothing" (the user cleared the answer) stays cleared.
+        #expect(initial(options, .radio(nil), .string("green")) == nil)
+    }
+
+    @Test
     func stateControllerModelCodable() throws {
         let json = """
         {

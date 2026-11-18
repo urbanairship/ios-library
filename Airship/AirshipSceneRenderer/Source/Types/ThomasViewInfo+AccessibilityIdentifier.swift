@@ -53,6 +53,8 @@ extension ThomasViewInfo {
             return info.properties.identifier
         case .radioInputController(let info):
             return info.properties.identifier
+        case .dropdownInput(let info):
+            return info.properties.identifier
         case .textInput(let info):
             return info.properties.identifier
         case .score(let info):
