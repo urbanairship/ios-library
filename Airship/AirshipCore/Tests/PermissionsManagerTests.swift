@@ -66,6 +66,32 @@ struct PermissionsManagerTests {
 
     @Test
     @MainActor
+    func testStatusUpdateDuringStartingCheck() async {
+        let delegate = GatedPermissionsDelegate()
+        self.permissionsManager.setDelegate(delegate, permission: .location)
+
+        var stream = self.permissionsManager.statusUpdate(for: .location).makeAsyncIterator()
+
+        // Wait until the stream's starting check is in flight
+        while delegate.gate == nil { await Task.yield() }
+
+        // Permission is granted before the starting check returns
+        delegate.permissionStatus = .granted
+        let requested = await self.permissionsManager.requestPermission(.location)
+        #expect(requested == .granted)
+
+        delegate.gate?.resume(returning: .notDetermined)
+        #expect(await stream.next() == .notDetermined)
+
+        // Later update so the stream never hangs if the grant was dropped
+        delegate.permissionStatus = .denied
+        _ = await self.permissionsManager.requestPermission(.location)
+
+        #expect(await stream.next() == .granted)
+    }
+
+    @Test
+    @MainActor
     func testStatusRefreshOnActive() async {
         self.permissionsManager.setDelegate(
             self.delegate,
@@ -285,6 +311,27 @@ final class TestPermissionsDelegate: AirshipPermissionDelegate {
     public func requestPermission() async -> AirshipPermissionStatus {
         self.requestCalled = true
        return permissionStatus
+    }
+}
+
+/// Holds the first status check open until the test resumes it.
+@MainActor
+final class GatedPermissionsDelegate: AirshipPermissionDelegate {
+
+    var permissionStatus: AirshipPermissionStatus = .notDetermined
+    var gate: CheckedContinuation<AirshipPermissionStatus, Never>?
+    private var gated = false
+
+    func checkPermissionStatus() async -> AirshipPermissionStatus {
+        guard gated else {
+            gated = true
+            return await withCheckedContinuation { self.gate = $0 }
+        }
+        return permissionStatus
+    }
+
+    func requestPermission() async -> AirshipPermissionStatus {
+        return permissionStatus
     }
 }
 

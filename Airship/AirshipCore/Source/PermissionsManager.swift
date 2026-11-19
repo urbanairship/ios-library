@@ -145,13 +145,13 @@ final class DefaultAirshipPermissionsManager: AirshipPermissionsManager {
 
         return AsyncStream<AirshipPermissionStatus> { [weak self, statusUpdates] continuation in
             let task = Task { [weak self, statusUpdates] in
-                if let startingStatus = await self?.checkPermissionStatus(permission) {
-                    continuation.yield(startingStatus)
-                }
-
                 let updates = await statusUpdates.makeStream()
                     .filter({ $0.0 == permission })
                     .map({ $0.1 })
+
+                if let startingStatus = await self?.checkPermissionStatus(permission) {
+                    continuation.yield(startingStatus)
+                }
 
                 for await item in updates {
                     continuation.yield(item)
