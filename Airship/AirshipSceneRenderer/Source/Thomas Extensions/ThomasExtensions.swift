@@ -1,6 +1,6 @@
 /* Copyright Airship and Contributors */
 
-import Foundation
+public import Foundation
 import SwiftUI
 public import AirshipBasement
 
@@ -33,6 +33,9 @@ public protocol ThomasExtensions: Sendable {
     /// asks it to release everything on dismiss.
     var imageLoader: any ThomasImageLoader { get }
 
+    /// Resolves local copies of prefetched videos. Defaulted to `nil`, where every video streams.
+    var videoCache: (any ThomasVideoCache)? { get }
+
     /// Runs layout actions (button taps, gestures, automated page actions).
     var actionRunner: any ThomasActionRunner { get }
 
@@ -58,4 +61,14 @@ public protocol ThomasExtensions: Sendable {
 extension ThomasExtensions {
     public var animationsEnabled: Bool { true }
     public var randomSeed: String? { nil }
+    public var videoCache: (any ThomasVideoCache)? { nil }
+}
+
+/// Resolves a local copy of a `video` the host downloaded before display. Host-provided, like
+/// `ThomasImageLoader`, so the renderer doesn't reach into a particular asset cache.
+/// - Note: For internal use only. :nodoc:
+@_spi(AirshipInternal)
+public protocol ThomasVideoCache: Sendable {
+    /// Returns a file URL AVFoundation can play for the given remote video, or `nil` to stream it.
+    func cachedURL(remoteURL: URL) -> URL?
 }

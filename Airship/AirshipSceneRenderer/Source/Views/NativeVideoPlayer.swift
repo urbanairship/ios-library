@@ -25,6 +25,7 @@ struct NativeVideoPlayer: UIViewRepresentable {
     @State private var isLoaded: Bool = false
     @EnvironmentObject private var pagerState: PagerState
     @EnvironmentObject private var videoState: VideoState
+    @EnvironmentObject private var thomasEnvironment: ThomasEnvironment
 
     private var video: ThomasViewInfo.Media.Video? {
         self.info.properties.video
@@ -49,11 +50,13 @@ struct NativeVideoPlayer: UIViewRepresentable {
             return playerContainer
         }
 
-        let playerItem = AVPlayerItem(url: videoURL)
+        let playbackURL = thomasEnvironment.videoCache?.cachedURL(remoteURL: videoURL) ?? videoURL
+        let playerItem = AVPlayerItem(url: playbackURL)
         let playerInstance = AVPlayer(playerItem: playerItem)
 
         playerContainer.player = playerInstance
         playerContainer.videoURL = videoURL
+        playerContainer.fallbackURL = playbackURL == videoURL ? nil : videoURL
         playerContainer.shouldLoop = video?.loop ?? false
         playerContainer.isMuted = video?.muted ?? false
         playerContainer.configurePlayerView()
@@ -332,7 +335,7 @@ struct NativeVideoPlayer: UIViewRepresentable {
                 let hasErrorBinding = hasError
                 let onReady = onMediaReady
 
-                observers.statusObserver = playerItem.observe(\.status, options: [.new]) { item, _ in
+                observers.statusObserver = playerItem.observe(\.status, options: [.new]) { [weak self] item, _ in
                     Task { @MainActor in
                         switch item.status {
                         case .readyToPlay:
@@ -340,6 +343,7 @@ struct NativeVideoPlayer: UIViewRepresentable {
                             hasErrorBinding.wrappedValue = false
                             onReady?()
                         case .failed:
+                            if self?.fallBackToRemoteURL() == true { return }
                             hasErrorBinding.wrappedValue = true
                         case .unknown:
                             break
@@ -388,6 +392,22 @@ struct NativeVideoPlayer: UIViewRepresentable {
             }
         }
 
+        /// Swaps a cached file AVFoundation can't open for the remote URL. Returns false if there is nothing to fall back to.
+        @MainActor
+        private func fallBackToRemoteURL() -> Bool {
+            guard let playerContainer, let player = playerContainer.player,
+                  let remoteURL = playerContainer.fallbackURL else {
+                return false
+            }
+
+            AirshipLogger.debug("Unable to play cached video, streaming \(remoteURL) instead")
+            playerContainer.fallbackURL = nil
+            player.replaceCurrentItem(with: AVPlayerItem(url: remoteURL))
+            cleanupObservers()
+            setupObservers()
+            return true
+        }
+
         @MainActor
         private func cleanupObservers() {
             observers.cleanup()
@@ -399,6 +419,7 @@ struct NativeVideoPlayer: UIViewRepresentable {
     final class VideoPlayerContainer: UIView {
         fileprivate var player: AVPlayer?
         fileprivate var videoURL: URL?
+        fileprivate var fallbackURL: URL?
         fileprivate var shouldLoop: Bool = false
         fileprivate var isMuted: Bool = false
         fileprivate var info: ThomasViewInfo.Media?

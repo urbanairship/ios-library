@@ -4,18 +4,19 @@ public import Foundation
 @_spi(AirshipInternal) import AirshipBasement
 
 /// - NOTE: For internal use only. :nodoc:
-/// Data task wrapper used for testing the default asset downloader
+/// Download task wrapper used for testing the default asset downloader.
+/// The file passed to `completion` is only valid until it returns.
 @_spi(AirshipInternal)
 public protocol AssetDownloaderSession: Sendable {
-    func autoResumingDataTask(with url: URL, completion: @Sendable @escaping (Data?, URLResponse?, (any Error)?) -> Void) -> any AirshipCancellable
+    func autoResumingDownloadTask(with url: URL, completion: @Sendable @escaping (URL?, URLResponse?, (any Error)?) -> Void) -> any AirshipCancellable
 }
 
 /// - NOTE: For internal use only. :nodoc:
 @_spi(AirshipInternal)
 extension URLSession: AssetDownloaderSession {
-    public func autoResumingDataTask(with url: URL, completion: @Sendable @escaping (Data?, URLResponse?, (any Error)?) -> Void) -> any AirshipCancellable {
-        let task = self.dataTask(with: url, completionHandler: { data, response, error in
-            completion(data, response, error)
+    public func autoResumingDownloadTask(with url: URL, completion: @Sendable @escaping (URL?, URLResponse?, (any Error)?) -> Void) -> any AirshipCancellable {
+        let task = self.downloadTask(with: url, completionHandler: { location, response, error in
+            completion(location, response, error)
         })
         task.resume()
         return CancellableValueHolder(value: task) { task in
@@ -40,7 +41,7 @@ public struct DefaultAssetDownloader: AssetDownloader, Sendable {
 
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                cancellable.value = session.autoResumingDataTask(with: remoteURL) { data, response, error in
+                cancellable.value = session.autoResumingDownloadTask(with: remoteURL) { location, response, error in
                     if let error = error {
                         continuation.resume(throwing: error)
                         return
@@ -56,15 +57,16 @@ public struct DefaultAssetDownloader: AssetDownloader, Sendable {
                         return
                     }
 
-                    guard let data = data else {
+                    guard let location = location else {
                         continuation.resume(throwing: URLError(.badServerResponse))
                         return
                     }
 
                     do {
+                        // The session deletes `location` once this returns, so move it now
                         let tempDirectory = FileManager.default.temporaryDirectory
                         let tempFileURL = tempDirectory.appendingPathComponent(UUID().uuidString + remoteURL.lastPathComponent)
-                        try data.write(to: tempFileURL)
+                        try FileManager.default.moveItem(at: location, to: tempFileURL)
                         continuation.resume(returning: tempFileURL)
                     } catch {
                         continuation.resume(throwing: error)

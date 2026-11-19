@@ -179,24 +179,49 @@ final class InAppMessageAutomationPreparer: AutomationPreparerDelegate {
 
     private func prepareAssets(message: InAppMessage, scheduleID: String, skip: Bool) async throws -> any AirshipCachedAssetsProtocol {
         // - prepare assets
-        let imageURLs: [String] = if skip {
-            []
-        } else {
-            message.urlInfos
-                .compactMap { info in
-                    guard case .image(let url, let prefetch) = info, prefetch else {
-                        return nil
-                    }
-                    return url
+        var imageURLs: [String] = []
+        var videoURLs: [String] = []
+        if !skip {
+            for info in message.urlInfos {
+                switch info {
+                case .image(let url, let prefetch):
+                    if prefetch { imageURLs.append(url) }
+                case .video(let url, _, let prefetch):
+                    if prefetch { videoURLs.append(url) }
+                case .web:
+                    break
+                @unknown default:
+                    break
                 }
+            }
         }
 
-        AirshipLogger.trace("Preparing assets \(scheduleID): \(imageURLs)")
+        AirshipLogger.trace("Preparing assets \(scheduleID): \(imageURLs + videoURLs)")
 
-        return try await self.assetManager.cacheAssets(
-            identifier: scheduleID,
-            assets: imageURLs
-        )
+        guard !videoURLs.isEmpty else {
+            return try await self.assetManager.cacheAssets(
+                identifier: scheduleID,
+                assets: imageURLs
+            )
+        }
+
+        do {
+            return try await self.assetManager.cacheAssets(
+                identifier: scheduleID,
+                assets: imageURLs + videoURLs
+            )
+        } catch {
+            if Task.isCancelled || error is CancellationError {
+                throw error
+            }
+
+            // Video prefetch is best effort, an uncached video streams once displayed
+            AirshipLogger.debug("Failed to cache video for \(scheduleID), it will stream instead: \(error)")
+            return try await self.assetManager.cacheAssets(
+                identifier: scheduleID,
+                assets: imageURLs
+            )
+        }
     }
 
     @MainActor

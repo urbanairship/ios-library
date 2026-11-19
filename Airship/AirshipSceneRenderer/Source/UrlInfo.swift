@@ -7,7 +7,9 @@ import Foundation
 @_spi(AirshipInternal)
 public enum URLInfo: Sendable, Equatable {
     case web(url: String, requireNetwork: Bool = true)
-    case video(url: String, requireNetwork: Bool = true)
+    /// `prefetch` is set only for a plain `video` file. YouTube and Vimeo are web embeds and
+    /// can't be downloaded ahead of time.
+    case video(url: String, requireNetwork: Bool = true, prefetch: Bool = false)
     case image(url: String, prefetch: Bool = true)
 }
 
@@ -32,7 +34,11 @@ extension ThomasViewInfo {
                 case .vimeo:
                     return [.video(url: info.properties.url)]
                 case .video:
-                    return [.video(url: info.properties.url)]
+                    var videos: [URLInfo] = [.prefetchableVideo(url: info.properties.url)]
+                    for override in info.overrides?.url ?? [] {
+                        if let url = override.value { videos.append(.prefetchableVideo(url: url)) }
+                    }
+                    return videos
                 }
             #if !os(tvOS) && !os(watchOS)
             case .webView(let info):
@@ -112,9 +118,25 @@ private extension ThomasBackground {
                 images.append(contentsOf: override.value.imageURLInfos)
             }
             return images
-        case .video, .youtube, .vimeo:
+        case .video:
+            var videos: [URLInfo] = [.prefetchableVideo(url: media.url)]
+            for override in media.overrides?.url ?? [] {
+                if let url = override.value { videos.append(.prefetchableVideo(url: url)) }
+            }
+            return videos
+        case .youtube, .vimeo:
             return [.video(url: media.url)]
         }
+    }
+}
+
+private extension URLInfo {
+    /// A `video` file to download before display. HLS and DASH manifests stream as before: a
+    /// local copy of the manifest alone can't play, since its segments are relative to the remote URL.
+    static func prefetchableVideo(url: String) -> URLInfo {
+        let pathExtension = URL(string: url)?.pathExtension.lowercased()
+        let isStreamingManifest = pathExtension == "m3u8" || pathExtension == "mpd"
+        return .video(url: url, prefetch: !isStreamingManifest)
     }
 }
 

@@ -16,6 +16,7 @@ public struct DefaultThomasExtensions: ThomasExtensions {
     public let localizer: (any ThomasLocalizer) = DefaultThomasLocalizer()
     public let audienceEditor: (any ThomasAudienceEditor) = DefaultThomasAudienceEditor()
     public let imageLoader: any ThomasImageLoader
+    public let videoCache: (any ThomasVideoCache)?
     public let actionRunner: any ThomasActionRunner
     public let aiInferenceExecutor: (any SceneAIExecutor)?
     public let animationsEnabled: Bool
@@ -31,6 +32,7 @@ public struct DefaultThomasExtensions: ThomasExtensions {
     public init(
         imageProvider: (any AirshipImageProvider)? = nil,
         assetCacheManager: (any AssetCacheManagerProtocol)? = nil,
+        videoCache: (any ThomasVideoCache)? = nil,
         actionRunner: (any ThomasActionRunner)? = nil,
         nativeBridgeExtension: (any NativeBridgeExtensionDelegate)? = nil,
         aiManager: (any AirshipAI.InternalManager)? = nil,
@@ -42,6 +44,7 @@ public struct DefaultThomasExtensions: ThomasExtensions {
             imageProvider: imageProvider,
             assetCacheManager: assetCacheManager
         )
+        self.videoCache = videoCache
         self.actionRunner = actionRunner
         self.webViewFactory = DefaultThomasWebViewFactory(
             actionRunner: actionRunner,
@@ -58,6 +61,7 @@ public struct DefaultThomasExtensions: ThomasExtensions {
     public init(
         imageProvider: (any AirshipImageProvider)? = nil,
         assetCacheManager: (any AssetCacheManagerProtocol)? = nil,
+        videoCache: (any ThomasVideoCache)? = nil,
         actionRunner: (any ThomasActionRunner)? = nil,
         aiManager: (any AirshipAI.InternalManager)? = nil,
         animationsEnabled: Bool = true,
@@ -67,6 +71,7 @@ public struct DefaultThomasExtensions: ThomasExtensions {
             imageProvider: imageProvider,
             assetCacheManager: assetCacheManager
         )
+        self.videoCache = videoCache
         self.actionRunner = actionRunner ?? DefaultThomasActionRunner()
         self.aiInferenceExecutor = aiManager.map {
             DefaultSceneAIExecutor(aiManager: $0)

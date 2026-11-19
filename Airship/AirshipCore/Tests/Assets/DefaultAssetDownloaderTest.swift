@@ -12,8 +12,17 @@ fileprivate final class TestAssetDownloaderSession: AssetDownloaderSession, @unc
     var nextError: Error?
     var nextResponse: URLResponse?
 
-    func autoResumingDataTask(with url: URL, completion: @escaping (Data?, URLResponse?, Error?) -> Void) -> AirshipCancellable {
-        completion(nextData, nextResponse, nextError)
+    func autoResumingDownloadTask(with url: URL, completion: @escaping (URL?, URLResponse?, Error?) -> Void) -> AirshipCancellable {
+        // Like URLSession, the file is removed once the completion returns
+        let location = nextData.map { data in
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try! data.write(to: file)
+            return file
+        }
+        completion(location, nextResponse, nextError)
+        if let location {
+            try? FileManager.default.removeItem(at: location)
+        }
 
         return CancellableValueHolder<String>() { _ in }
     }

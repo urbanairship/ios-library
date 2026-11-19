@@ -472,7 +472,37 @@ struct LayoutModelsTest {
             """
 
         let layout = try decode(json.data(using: .utf8)!)
-        #expect(layout.urlInfos == [.video(url: "https://example.com/loop.mp4")])
+        #expect(layout.urlInfos == [.video(url: "https://example.com/loop.mp4", prefetch: true)])
+    }
+
+    @Test(arguments: [
+        ("video", "https://example.com/clip.mp4", true),
+        ("video", "https://example.com/live.m3u8?token=1", false),
+        ("video", "https://example.com/stream.mpd", false),
+        ("youtube", "https://www.youtube.com/embed/abc", false),
+        ("vimeo", "https://player.vimeo.com/video/123", false),
+    ])
+    func onlyPlainVideoFilesArePrefetched(mediaType: String, url: String, prefetch: Bool) throws {
+        let json = """
+            {
+                "presentation": {
+                    "type": "modal",
+                    "default_placement": {
+                        "size": { "width": "100%", "height": "100%" }
+                    }
+                },
+                "version": 1,
+                "view": {
+                    "type": "media",
+                    "media_type": "\(mediaType)",
+                    "media_fit": "center_inside",
+                    "url": "\(url)"
+                }
+            }
+            """
+
+        let layout = try decode(json.data(using: .utf8)!)
+        #expect(layout.urlInfos == [.video(url: url, prefetch: prefetch)])
     }
 
     @Test

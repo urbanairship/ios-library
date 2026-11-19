@@ -20,6 +20,9 @@ final class ThomasEnvironment: ObservableObject {
     /// doesn't track tokens — the loader owns what it prefetched and releases it on dismiss.
     var imageLoader: any ThomasImageLoader { extensions.imageLoader }
 
+    /// Local copies of prefetched videos, sourced from `extensions`.
+    var videoCache: (any ThomasVideoCache)? { extensions.videoCache }
+
     /// The window scene this layout is presented in, captured by the host at display time.
     /// Exposes orientation / status bar style without a global scene lookup; holds the scene
     /// weakly internally so a disconnected scene falls back to defaults.

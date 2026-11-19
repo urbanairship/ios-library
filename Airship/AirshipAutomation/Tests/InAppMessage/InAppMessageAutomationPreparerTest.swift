@@ -5,6 +5,7 @@ import Testing
 import Foundation
 @_spi(AirshipInternal) @testable @_spi(AirshipInternal) import AirshipAutomation
 import AirshipCore
+@_spi(AirshipInternal) import AirshipScenes
 
 @MainActor
 struct InAppMessageAutomationPreparerTest {
@@ -106,6 +107,184 @@ struct InAppMessageAutomationPreparerTest {
             _ = try await self.preparer.prepare(data: message, preparedScheduleInfo: preparedScheduleInfo)
             Issue.record("should throw")
         } catch {}
+    }
+
+    @Test
+    func testPrepareCachesSceneVideoNotEmbeds() async throws {
+        let json = """
+        {
+          "version": 1,
+          "presentation": {
+            "type": "modal",
+            "default_placement": {
+              "size": { "width": "100%", "height": "100%" }
+            }
+          },
+          "view": {
+            "type": "linear_layout",
+            "direction": "vertical",
+            "items": [
+              {
+                "size": { "width": "100%", "height": "auto" },
+                "view": {
+                  "type": "media",
+                  "media_type": "video",
+                  "media_fit": "center_inside",
+                  "url": "https://example.com/video.mp4"
+                }
+              },
+              {
+                "size": { "width": "100%", "height": "auto" },
+                "view": {
+                  "type": "media",
+                  "media_type": "youtube",
+                  "media_fit": "center_inside",
+                  "url": "https://www.youtube.com/embed/abc"
+                }
+              },
+              {
+                "size": { "width": "100%", "height": "auto" },
+                "view": {
+                  "type": "media",
+                  "media_type": "image",
+                  "media_fit": "center_inside",
+                  "url": "https://example.com/image.png"
+                }
+              }
+            ]
+          }
+        }
+        """
+        let message = InAppMessage(
+            name: "scene",
+            displayContent: .airshipLayout(
+                try JSONDecoder().decode(AirshipLayout.self, from: json.data(using: .utf8)!)
+            )
+        )
+
+        self.displayCoordinatorManager.onCoordinator = { _ in TestDisplayCoordinator() }
+        self.displayAdapterFactory.onMake = { _ in TestDisplayAdapter() }
+
+        try await confirmation { cached in
+            await self.assetManager.setOnCache { _, assets in
+                #expect(Set(assets) == ["https://example.com/video.mp4", "https://example.com/image.png"])
+                cached()
+                return TestCachedAssets()
+            }
+
+            guard case .prepared = try await self.preparer.prepare(data: message, preparedScheduleInfo: preparedScheduleInfo) else {
+                Issue.record("Expected .prepared result")
+                return
+            }
+        }
+    }
+
+    @Test
+    func testPrepareStreamsVideoWhenCachingItFails() async throws {
+        let json = """
+        {
+          "version": 1,
+          "presentation": {
+            "type": "modal",
+            "default_placement": {
+              "size": { "width": "100%", "height": "100%" }
+            }
+          },
+          "view": {
+            "type": "linear_layout",
+            "direction": "vertical",
+            "items": [
+              {
+                "size": { "width": "100%", "height": "auto" },
+                "view": {
+                  "type": "media",
+                  "media_type": "video",
+                  "media_fit": "center_inside",
+                  "url": "https://example.com/video.mp4"
+                }
+              },
+              {
+                "size": { "width": "100%", "height": "auto" },
+                "view": {
+                  "type": "media",
+                  "media_type": "image",
+                  "media_fit": "center_inside",
+                  "url": "https://example.com/image.png"
+                }
+              }
+            ]
+          }
+        }
+        """
+        let message = InAppMessage(
+            name: "scene",
+            displayContent: .airshipLayout(
+                try JSONDecoder().decode(AirshipLayout.self, from: json.data(using: .utf8)!)
+            )
+        )
+
+        self.displayCoordinatorManager.onCoordinator = { _ in TestDisplayCoordinator() }
+        self.displayAdapterFactory.onMake = { _ in TestDisplayAdapter() }
+
+        let requests = AirshipAtomicValue<[[String]]>([])
+        await self.assetManager.setOnCache { _, assets in
+            requests.update { $0.append(assets) }
+            if assets.contains("https://example.com/video.mp4") {
+                throw AirshipErrors.error("video failed")
+            }
+            return TestCachedAssets()
+        }
+
+        guard case .prepared = try await self.preparer.prepare(data: message, preparedScheduleInfo: preparedScheduleInfo) else {
+            Issue.record("Expected .prepared result")
+            return
+        }
+
+        #expect(requests.value.map(Set.init) == [
+            ["https://example.com/video.mp4", "https://example.com/image.png"],
+            ["https://example.com/image.png"]
+        ])
+    }
+
+    @Test
+    func testPrepareDoesNotRetryWithoutVideoWhenCancelled() async throws {
+        let json = """
+        {
+          "version": 1,
+          "presentation": {
+            "type": "modal",
+            "default_placement": {
+              "size": { "width": "100%", "height": "100%" }
+            }
+          },
+          "view": {
+            "type": "media",
+            "media_type": "video",
+            "media_fit": "center_inside",
+            "url": "https://example.com/video.mp4"
+          }
+        }
+        """
+        let message = InAppMessage(
+            name: "scene",
+            displayContent: .airshipLayout(
+                try JSONDecoder().decode(AirshipLayout.self, from: json.data(using: .utf8)!)
+            )
+        )
+
+        self.displayCoordinatorManager.onCoordinator = { _ in TestDisplayCoordinator() }
+        self.displayAdapterFactory.onMake = { _ in TestDisplayAdapter() }
+
+        let requests = AirshipAtomicValue<Int>(0)
+        await self.assetManager.setOnCache { _, _ in
+            requests.update { $0 += 1 }
+            throw CancellationError()
+        }
+
+        await #expect(throws: CancellationError.self) {
+            _ = try await self.preparer.prepare(data: message, preparedScheduleInfo: self.preparedScheduleInfo)
+        }
+        #expect(requests.value == 1)
     }
 
     @Test
