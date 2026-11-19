@@ -119,4 +119,36 @@ struct StateTriggerEvaluationTest {
         await thomasState.process(outcomes: batches[0])
         #expect(mutable.state.object?["marker"] == .bool(true))
     }
+
+    @MainActor
+    @Test
+    func dismissOutcomeReachesEnvironment() async throws {
+        let trigger = triggerWhenFlagTrue(
+            onTrigger: .init(
+                stateActions: nil,
+                outcomes: [.dismiss(.init(cancel: nil, identifier: "done"))]
+            )
+        )
+        let thomasState = ThomasState(
+            mutableState: ThomasState.MutableState(initialState: .object([:])),
+            onStateChange: { _ in }
+        )
+        let environment = ThomasEnvironment(
+            delegate: TestThomasDelegate(),
+            extensions: TestThomasExtensions()
+        )
+        var fired = Set<String>()
+        let batches = StateTriggerEvaluation.batchesToRun(
+            triggers: [trigger],
+            state: .object(["flag": .bool(true)]),
+            triggered: &fired
+        )
+        await EventHandlerViewModifier.processOutcomes(
+            batches[0],
+            thomasState: thomasState,
+            thomasEnvironment: environment,
+            layoutState: .empty
+        )
+        #expect(environment.isDismissed)
+    }
 }

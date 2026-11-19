@@ -34,6 +34,8 @@ internal enum StateTriggerEvaluation {
 internal struct StateTriggerModifier: ViewModifier {
     let triggers: [ThomasStateTriggers]
     @EnvironmentObject private var thomasState: ThomasState
+    @EnvironmentObject private var thomasEnvironment: ThomasEnvironment
+    @Environment(\.layoutState) private var layoutState
 
     @State private var triggered: Set<String> = Set()
 
@@ -49,7 +51,12 @@ internal struct StateTriggerModifier: ViewModifier {
             triggered = nextTriggered
             for outcomes in batches {
                 Task {
-                    await thomasState.process(outcomes: outcomes)
+                    await EventHandlerViewModifier.processOutcomes(
+                        outcomes,
+                        thomasState: thomasState,
+                        thomasEnvironment: thomasEnvironment,
+                        layoutState: layoutState
+                    )
                 }
             }
         }
