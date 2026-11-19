@@ -22,6 +22,9 @@ struct AdoptLayout<Content: View>: View {
     let placement: ThomasPresentationInfo.Embedded.Placement
     let embeddedSize: AirshipEmbeddedSize?
     let usesAutoMeasurement: Bool
+    /// Whether content renders before its first measurement lands. Only for scenes with a
+    /// transition, which need a real first frame to animate; everything else keeps waiting.
+    let rendersBeforeMeasured: Bool
     let content: (ViewConstraints, ThomasPresentationInfo.Embedded.Placement) -> Content
 
     @State private var viewConstraints: ViewConstraints?
@@ -43,6 +46,7 @@ struct AdoptLayout<Content: View>: View {
         )
         self.embeddedSize = embeddedSize
         self.usesAutoMeasurement = Self.mayResolveToAuto(presentation)
+        self.rendersBeforeMeasured = presentation.hasTransition
         self.content = content
     }
 
@@ -61,8 +65,14 @@ struct AdoptLayout<Content: View>: View {
     var body: some View {
         if usesAutoMeasurement {
             AdoptLayoutEngine(placement: placement, embeddedSize: embeddedSize, layoutDirection: layoutDirection, environmentState: environmentState, viewConstraints: $viewConstraints, constraintsPublisher: constraintsPublisher) {
-                if let viewConstraints {
-                    content(viewConstraints, placement)
+                // Until the first layout pass publishes real constraints, a scene with a
+                // transition renders against open ones rather than not at all. An empty first
+                // frame is what an insertion transition would animate, so content arriving into a
+                // slot would skip its slide and then snap to size outside the animation. One
+                // branch for both, so the real constraints landing doesn't rebuild the content.
+                if let constraints = viewConstraints
+                    ?? (rendersBeforeMeasured ? ViewConstraints(width: nil, height: nil) : nil) {
+                    content(constraints, placement)
                 } else {
                     Color.clear
                 }

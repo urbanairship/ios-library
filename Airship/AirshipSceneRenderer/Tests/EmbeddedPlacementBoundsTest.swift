@@ -27,7 +27,8 @@ struct EmbeddedPlacementBoundsTest {
                 margin: nil,
                 size: size,
                 border: nil,
-                backgroundColor: nil
+                backgroundColor: nil,
+                transition: nil
             ),
             embeddedSize: embeddedSize,
             layoutDirection: .leftToRight

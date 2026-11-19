@@ -366,12 +366,15 @@ public enum ThomasPresentationInfo: ThomasSerializable {
             let size: ThomasConstrainedSize
             let border: ThomasBorder?
             let backgroundColor: ThomasColor?
+            // Same shape as a modal's. Optional for legacy payloads; nil keeps the crossfade
+            let transition: Modal.Transition?
 
             private enum CodingKeys: String, CodingKey {
                 case margin
                 case size
                 case border
                 case backgroundColor = "background_color"
+                case transition
             }
         }
     }

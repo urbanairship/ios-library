@@ -116,6 +116,10 @@ struct EmbeddedPlaygroundMenuView: View {
                  description: "Embedded scene that is bounded to a fixed frame size",
                  destination: AnyView(EmbeddedFixedFrameView()
                     .environmentObject(model))),
+            Item(icon: "rectangle.stack.badge.play",
+                 title: "Transitions demo",
+                 description: "Every embedded transition on a promo card in a home feed",
+                 destination: AnyView(EmbeddedTransitionsDemoView())),
             Item(icon: "sparkles.square.filled.on.square",
                  title: "AI selection",
                  description: "On-device model picks between pending instances using content_description",

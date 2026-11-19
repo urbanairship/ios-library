@@ -2,6 +2,7 @@
 
 public import SwiftUI
 import Combine
+@_spi(AirshipInternal) import AirshipBasement
 
 /// A closure used to sort the available embedded contents for an embedded ID.
 ///
@@ -368,6 +369,15 @@ private struct AirshipEmbeddedContent<PlaceHolder: View>: View {
     @Environment(\.airshipEmbeddedViewStyle)
     private var style
 
+    @Environment(\.airshipEmbeddedMotion)
+    private var motion
+
+    @Environment(\.accessibilityReduceMotion)
+    private var reduceMotion
+
+    @Environment(\.colorScheme)
+    private var colorScheme
+
     @StateObject
     private var viewModel: EmbeddedViewModel
 
@@ -398,19 +408,18 @@ private struct AirshipEmbeddedContent<PlaceHolder: View>: View {
         )
     }
 
-    /// The instances eligible to be displayed this render.
-    ///
-    /// Applied here rather than only in the model so a changed filter takes effect at once:
-    /// the model holds the closure it was built with (it needs one to decide what to send
-    /// the AI), and a closure can't be keyed. That copy can only affect which candidates
-    /// were scored, never what is shown.
-    private var eligiblePending: [PendingEmbedded] {
-        guard let filterInstances else { return viewModel.displayPending }
-        return viewModel.displayPending.filter { filterInstances($0.embeddedInfo) }
+    private var motionContext: EmbeddedMotionContext {
+        EmbeddedMotionContext(
+            motion: motion,
+            reduceMotion: reduceMotion,
+            darkMode: colorScheme == .dark,
+            holdsSlotForExit: style.isDefault
+        )
     }
 
     var body: some View {
         let resolvedPending = self.resolvedPending
+        let motionContext = self.motionContext
         let pendingConfig = resolvedPending.map { item in
             AirshipEmbeddedViewStyleConfiguration.Pending(
                 content: AirshipEmbeddedContentView(
@@ -425,7 +434,8 @@ private struct AirshipEmbeddedContent<PlaceHolder: View>: View {
                     },
                     dismissHandle: item.dismissHandle
                 ),
-                onDismiss: { item.dismissHandle.dismiss() }
+                onDismiss: { item.dismissHandle.dismiss() },
+                transition: motionContext.contentTransition(for: item)
             )
         }
 
@@ -434,10 +444,15 @@ private struct AirshipEmbeddedContent<PlaceHolder: View>: View {
             pending: pendingConfig,
             placeHolder: AnyView(self.placeholder()),
             selection: selection,
-            selected: pendingConfig.first
+            selected: pendingConfig.first,
+            placeholderTransition: motionContext.placeholderTransition(wait: viewModel.placeholderWait),
+            clipsContent: viewModel.clipsContent
         )
 
         return self.style.makeBody(configuration: configuration)
+            .airshipOnChangeOf(motionContext, initial: true) { context in
+                viewModel.motionContext = context
+            }
             // Recording is a side effect, so it can't live in `body` — and this is the
             // truer moment for it anyway: the tracker is "last displayed", and until now it
             // recorded what was selected.
@@ -454,56 +469,20 @@ private struct AirshipEmbeddedContent<PlaceHolder: View>: View {
     /// instance style shows the first element; a style that shows more than one, like a
     /// carousel, can use the rest.
     ///
-    /// Resolved fresh each render from the selection this render was handed, rather than the
-    /// one the view model was built with, for every case but `.ai` — so a changed `.instance`,
-    /// comparator, or ordering takes effect without the model knowing anything changed.
-    ///
-    /// `.ai` is only partly the model's: it decides *whether* it has an order, since that
-    /// arrives asynchronously, but naming the fallback order when it doesn't happens here. A
-    /// fallback comparator would otherwise be the one captured at init, stale in exactly the
-    /// way the rest of this avoids.
+    /// Resolved fresh each render from the selection and filter this render was handed, rather
+    /// than the ones the view model was built with — so a changed filter, `.instance`,
+    /// comparator, or ordering takes effect without the model knowing anything changed. The
+    /// model holds the filter it was built with (it needs one to decide what to send the AI),
+    /// and a closure can't be keyed.
     private var resolvedPending: [PendingEmbedded] {
-        let eligible = self.eligiblePending
-
-        func reorder(_ order: [String]) -> [PendingEmbedded] {
-            order.compactMap { id in eligible.first { $0.embeddedInfo.instanceID == id } }
-        }
-
-        guard case .ai(_, let fallback) = selection else {
-            return reorder(
-                selection.orderedInstanceIDs(
-                    from: eligible,
-                    embeddedID: embeddedID,
-                    tracker: viewModel.tracker
-                )
-            )
-        }
-
-        switch viewModel.aiOutcome {
-        case .resolved(let order):
-            // The model may have ranked under an older filter, or the filter may have
-            // changed since. The current one decides what's eligible: anything ranked
-            // that's no longer eligible is dropped, anything eligible it never ranked is
-            // appended by priority.
-            let eligibleIDs = Set(eligible.map(\.embeddedInfo.instanceID))
-            let ranked = order.filter { eligibleIDs.contains($0) }
-            let rankedIDs = Set(ranked)
-            let unranked = eligible
-                .filter { !rankedIDs.contains($0.embeddedInfo.instanceID) }
-                .sorted { $0.embeddedInfo.priority < $1.embeddedInfo.priority }
-                .map(\.embeddedInfo.instanceID)
-            return reorder(ranked + unranked)
-        case .blocked:
-            return []
-        case .fallback:
-            return reorder(
-                fallback.asSelection.orderedInstanceIDs(
-                    from: eligible,
-                    embeddedID: embeddedID,
-                    tracker: viewModel.tracker
-                )
-            )
-        }
+        EmbeddedViewModel.displayOrder(
+            of: viewModel.displayPending,
+            outcome: viewModel.aiOutcome,
+            selection: selection,
+            filterInstances: filterInstances,
+            embeddedID: embeddedID,
+            tracker: viewModel.tracker
+        )
     }
 }
 
@@ -543,6 +522,14 @@ public struct AirshipEmbeddedViewStyleConfiguration {
     public struct Pending: Identifiable {
         public let content: AirshipEmbeddedContentView
         public let onDismiss: @MainActor () -> Void
+
+        /// How the content moves in and out of its slot: the scene's transition, adjusted for
+        /// ``AirshipEmbeddedMotion`` and Reduce Motion, or a fade when the scene sets none. A style
+        /// that shows a single instance can apply it to `content`, and clip the content if a slide
+        /// shouldn't draw over the views around it. Only the default style holds the slot's size
+        /// while content leaves.
+        public let transition: AnyTransition
+
         public var id: String { content.id }
     }
 
@@ -560,6 +547,13 @@ public struct AirshipEmbeddedViewStyleConfiguration {
 
     /// The pre-computed selected content — `pending.first`. `nil` means show the placeholder.
     public let selected: Pending?
+
+    /// How the placeholder fades in and out.
+    internal let placeholderTransition: AnyTransition
+
+    /// Whether the content clips to the slot, so a scene transition doesn't draw over the views
+    /// around it. Never the placeholder.
+    internal let clipsContent: Bool
 
     /// Optional comparator used to sort the available embedded contents.
     @available(*, deprecated, message: "Use `selection`.")
@@ -581,13 +575,17 @@ public struct AirshipEmbeddedViewStyleConfiguration {
         pending: [Pending],
         placeHolder: AnyView,
         selection: AirshipEmbeddedSelection = .priority,
-        selected: Pending? = nil
+        selected: Pending? = nil,
+        placeholderTransition: AnyTransition = .opacity,
+        clipsContent: Bool = false
     ) {
         self.embeddedID = embeddedID
         self.pending = pending
         self.placeHolder = placeHolder
         self.selection = selection
         self.selected = selected
+        self.placeholderTransition = placeholderTransition
+        self.clipsContent = clipsContent
     }
 }
 
@@ -611,13 +609,71 @@ public struct DefaultAirshipEmbeddedViewStyle: AirshipEmbeddedViewStyle {
     @ViewBuilder
     @MainActor
     public func makeBody(configuration: Configuration) -> some View {
-        if let view = configuration.selected?.content {
-            view
-                .transition(.opacity)
-        } else {
-            configuration.placeHolder
-                .transition(.opacity)
+        ZStack {
+            // Its own layer, so clipping a scene transition never cuts off the placeholder.
+            ZStack {
+                if let selected = configuration.selected {
+                    selected.content
+                        .id(selected.id)
+                        .transition(selected.transition)
+                }
+            }
+            .clipShape(EmbeddedSlotClip(isEnabled: configuration.clipsContent))
+
+            if configuration.selected == nil {
+                configuration.placeHolder
+                    .transition(configuration.placeholderTransition)
+            }
         }
+    }
+}
+
+/// Clips content to the slot while a scene transition is in play. Otherwise nothing is clipped,
+/// so content without one draws exactly as before. A shape rather than a conditional
+/// `.clipped()`, which would rebuild the content whenever it flipped.
+private struct EmbeddedSlotClip: Shape {
+    /// Large enough that nothing the slot draws reaches the edge, so the clip is a no-op.
+    private static let unclippedInset: CGFloat = -100_000
+
+    let isEnabled: Bool
+
+    func path(in rect: CGRect) -> Path {
+        Path(isEnabled ? rect : rect.insetBy(dx: Self.unclippedInset, dy: Self.unclippedInset))
+    }
+}
+
+/// How an ``AirshipEmbeddedView`` animates content in and out.
+///
+/// The scene's `transition` decides the effect, so it can be changed after the app ships. This
+/// only limits it. Reduce Motion applies on top: slides become fades and the slot snaps.
+public enum AirshipEmbeddedMotion: Sendable, Equatable {
+    /// Play the scene's transition and animate the slot's size with it. The default.
+    case automatic
+
+    /// Play the scene's transition but snap the slot to its new size, for hosts where animated
+    /// reflow is unwanted, like long scrolling lists. Content leaving the slot empty finishes its
+    /// exit before the slot snaps.
+    case contentOnly
+
+    /// No animation, even when the scene sets a transition.
+    case none
+}
+
+private struct AirshipEmbeddedMotionKey: EnvironmentKey {
+    static let defaultValue: AirshipEmbeddedMotion = .automatic
+}
+
+extension EnvironmentValues {
+    fileprivate var airshipEmbeddedMotion: AirshipEmbeddedMotion {
+        get { self[AirshipEmbeddedMotionKey.self] }
+        set { self[AirshipEmbeddedMotionKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Sets how Airship embedded views in this hierarchy animate content in and out.
+    public func airshipEmbeddedMotion(_ motion: AirshipEmbeddedMotion) -> some View {
+        self.environment(\.airshipEmbeddedMotion, motion)
     }
 }
 
@@ -625,7 +681,11 @@ struct AnyAirshipEmbeddedViewStyle: AirshipEmbeddedViewStyle {
     @ViewBuilder
     private let _makeBody: @MainActor @Sendable (Configuration) -> AnyView
 
+    /// Whether this is the default style, the only one that plays each content's transition.
+    let isDefault: Bool
+
     init<S: AirshipEmbeddedViewStyle>(style: S) {
+        isDefault = style is DefaultAirshipEmbeddedViewStyle
         _makeBody = { @MainActor configuration in
             AnyView(style.makeBody(configuration: configuration))
         }

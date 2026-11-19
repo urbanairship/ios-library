@@ -170,4 +170,114 @@ struct ThomasTransitionEffectTest {
 
         #expect(restored == transition)
     }
+
+    // MARK: - Embedded
+
+    @Test
+    func embeddedPlacementTransition() throws {
+        let json = """
+        { "type": "embedded", "embedded_id": "home",
+          "default_placement": {
+            "size": { "width": "100%", "height": "auto" },
+            "transition": {
+              "in": { "type": "slide", "edge": { "horizontal": "center", "vertical": "top" }, "duration_milliseconds": 350 },
+              "out": { "type": "fade" } } } }
+        """
+
+        let presentation = try decoder.decode(
+            ThomasPresentationInfo.Embedded.self,
+            from: json.data(using: .utf8)!
+        )
+
+        guard
+            let transition = presentation.defaultPlacement.transition,
+            case .slide(let enter) = transition.enter,
+            case .fade = transition.exit
+        else {
+            Issue.record("Expected slide in, fade out")
+            return
+        }
+        #expect(enter.edge.vertical == .top)
+        #expect(enter.durationMilliseconds == 350)
+        #expect(presentation.hasTransition)
+    }
+
+    @Test
+    func embeddedPlacementWithoutTransition() throws {
+        let json = """
+        { "type": "embedded", "embedded_id": "home",
+          "default_placement": { "size": { "width": "100%", "height": "auto" } } }
+        """
+
+        let presentation = try decoder.decode(
+            ThomasPresentationInfo.Embedded.self,
+            from: json.data(using: .utf8)!
+        )
+
+        #expect(presentation.defaultPlacement.transition == nil)
+        #expect(!presentation.hasTransition)
+    }
+
+    @Test
+    func embeddedTransitionOnlyInSelector() throws {
+        let json = """
+        { "type": "embedded", "embedded_id": "home",
+          "default_placement": { "size": { "width": "100%", "height": "auto" } },
+          "placement_selectors": [ { "dark_mode": true, "placement": {
+            "size": { "width": "100%", "height": "auto" },
+            "transition": { "in": { "type": "fade" }, "out": { "type": "fade" } } } } ] }
+        """
+
+        let presentation = try decoder.decode(
+            ThomasPresentationInfo.Embedded.self,
+            from: json.data(using: .utf8)!
+        )
+
+        #expect(presentation.hasTransition)
+    }
+
+    @Test
+    func embeddedTransitionOnlyInOtherPlatformSelector() throws {
+        let json = """
+        { "type": "embedded", "embedded_id": "home",
+          "default_placement": { "size": { "width": "100%", "height": "auto" } },
+          "placement_selectors": [ { "platform": "android", "placement": {
+            "size": { "width": "100%", "height": "auto" },
+            "transition": { "in": { "type": "fade" }, "out": { "type": "fade" } } } } ] }
+        """
+
+        let presentation = try decoder.decode(
+            ThomasPresentationInfo.Embedded.self,
+            from: json.data(using: .utf8)!
+        )
+
+        #expect(!presentation.hasTransition)
+    }
+
+    @Test
+    func embeddedSelectorNamingUnknownFieldsStillWins() throws {
+        let json = """
+        { "type": "embedded", "embedded_id": "home",
+          "default_placement": { "size": { "width": "100%", "height": "auto" } },
+          "placement_selectors": [
+            { "orientation": "portrait", "placement": {
+              "size": { "width": "100%", "height": "auto" },
+              "transition": { "in": { "type": "fade" }, "out": { "type": "fade" } } } },
+            { "dark_mode": true, "placement": {
+              "size": { "width": "100%", "height": "auto" },
+              "transition": {
+                "in": { "type": "explode", "corner": { "horizontal": "start", "vertical": "top" } },
+                "out": { "type": "fade" } } } } ] }
+        """
+
+        let presentation = try decoder.decode(
+            ThomasPresentationInfo.Embedded.self,
+            from: json.data(using: .utf8)!
+        )
+
+        guard case .fade = presentation.transitionPlacement(darkMode: true).transition?.enter else {
+            Issue.record("Expected the orientation selector's fade, not a later selector's explode")
+            return
+        }
+    }
 }

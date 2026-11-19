@@ -11,7 +11,8 @@ public struct AirshipSimpleLayoutView: View {
         margin: nil,
         size: .init(width: .percent(100), height: .percent(100)),
         border: nil,
-        backgroundColor: nil
+        backgroundColor: nil,
+        transition: nil
     )
 
     @ObservedObject

@@ -1,0 +1,286 @@
+{
+  "_comment": "Embedded transitions demo. `layout` is a complete embedded scene; the demo screen swaps in each variant's `transition` and card color. Shared so Android can load the same file.",
+  "layout": {
+    "version": 1,
+    "presentation": {
+      "type": "embedded",
+      "embedded_id": "transitions_demo",
+      "default_placement": {
+        "size": {
+          "width": "100%",
+          "height": "auto"
+        },
+        "border": {
+          "radius": 16
+        },
+        "background_color": {
+          "default": {
+            "hex": "#3A5BA0",
+            "alpha": 1
+          }
+        },
+        "transition": {
+          "in": {
+            "type": "fade",
+            "duration_milliseconds": 300
+          },
+          "out": {
+            "type": "fade",
+            "duration_milliseconds": 250
+          }
+        }
+      }
+    },
+    "view": {
+      "type": "linear_layout",
+      "direction": "vertical",
+      "items": [
+        {
+          "size": {
+            "width": "100%",
+            "height": "auto"
+          },
+          "margin": {
+            "top": 16,
+            "start": 16,
+            "end": 16
+          },
+          "view": {
+            "type": "label",
+            "text": "Spring sale is on",
+            "text_appearance": {
+              "font_size": 20,
+              "color": {
+                "default": {
+                  "hex": "#FFFFFF",
+                  "alpha": 1
+                }
+              },
+              "alignment": "start",
+              "styles": [
+                "bold"
+              ]
+            }
+          }
+        },
+        {
+          "size": {
+            "width": "100%",
+            "height": "auto"
+          },
+          "margin": {
+            "top": 6,
+            "start": 16,
+            "end": 16
+          },
+          "view": {
+            "type": "label",
+            "text": "Take 20% off everything in the app this weekend. Tap below to dismiss.",
+            "text_appearance": {
+              "font_size": 15,
+              "color": {
+                "default": {
+                  "hex": "#FFFFFF",
+                  "alpha": 1
+                }
+              },
+              "alignment": "start"
+            }
+          }
+        },
+        {
+          "size": {
+            "width": "auto",
+            "height": "auto"
+          },
+          "margin": {
+            "top": 14,
+            "bottom": 16,
+            "start": 16
+          },
+          "view": {
+            "type": "label_button",
+            "identifier": "dismiss_button",
+            "button_click": [
+              "dismiss"
+            ],
+            "background_color": {
+              "default": {
+                "hex": "#FFFFFF",
+                "alpha": 1
+              }
+            },
+            "border": {
+              "radius": 8
+            },
+            "label": {
+              "type": "label",
+              "text": "Got it",
+              "text_appearance": {
+                "font_size": 15,
+                "styles": [
+                  "bold"
+                ],
+                "alignment": "center",
+                "color": {
+                  "default": {
+                    "hex": "#1B1B1F",
+                    "alpha": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "variants": [
+    {
+      "name": "Fade",
+      "color": "#3A5BA0",
+      "transition": {
+        "in": {
+          "type": "fade",
+          "duration_milliseconds": 300
+        },
+        "out": {
+          "type": "fade",
+          "duration_milliseconds": 250
+        }
+      }
+    },
+    {
+      "name": "Slide up",
+      "color": "#8A3FA0",
+      "transition": {
+        "in": {
+          "type": "slide",
+          "edge": {
+            "horizontal": "center",
+            "vertical": "bottom"
+          },
+          "duration_milliseconds": 400
+        },
+        "out": {
+          "type": "slide",
+          "edge": {
+            "horizontal": "center",
+            "vertical": "top"
+          },
+          "duration_milliseconds": 400
+        }
+      }
+    },
+    {
+      "name": "Slide down",
+      "color": "#1F7A5C",
+      "transition": {
+        "in": {
+          "type": "slide",
+          "edge": {
+            "horizontal": "center",
+            "vertical": "top"
+          },
+          "duration_milliseconds": 400
+        },
+        "out": {
+          "type": "slide",
+          "edge": {
+            "horizontal": "center",
+            "vertical": "bottom"
+          },
+          "duration_milliseconds": 400
+        }
+      }
+    },
+    {
+      "name": "Slide left",
+      "color": "#B5532A",
+      "transition": {
+        "in": {
+          "type": "slide",
+          "edge": {
+            "horizontal": "end",
+            "vertical": "center"
+          },
+          "duration_milliseconds": 400
+        },
+        "out": {
+          "type": "slide",
+          "edge": {
+            "horizontal": "start",
+            "vertical": "center"
+          },
+          "duration_milliseconds": 400
+        }
+      }
+    },
+    {
+      "name": "Slide right",
+      "color": "#2A7FB5",
+      "transition": {
+        "in": {
+          "type": "slide",
+          "edge": {
+            "horizontal": "start",
+            "vertical": "center"
+          },
+          "duration_milliseconds": 400
+        },
+        "out": {
+          "type": "slide",
+          "edge": {
+            "horizontal": "end",
+            "vertical": "center"
+          },
+          "duration_milliseconds": 400
+        }
+      }
+    },
+    {
+      "name": "Explode from top start",
+      "color": "#A0303F",
+      "transition": {
+        "in": {
+          "type": "explode",
+          "corner": {
+            "horizontal": "start",
+            "vertical": "top"
+          },
+          "duration_milliseconds": 450
+        },
+        "out": {
+          "type": "explode",
+          "corner": {
+            "horizontal": "end",
+            "vertical": "bottom"
+          },
+          "duration_milliseconds": 450
+        }
+      }
+    },
+    {
+      "name": "Slide up, fade out",
+      "color": "#2E6B3A",
+      "transition": {
+        "in": {
+          "type": "slide",
+          "edge": {
+            "horizontal": "center",
+            "vertical": "bottom"
+          },
+          "duration_milliseconds": 400
+        },
+        "out": {
+          "type": "fade",
+          "duration_milliseconds": 250
+        }
+      }
+    },
+    {
+      "name": "No transition (today)",
+      "color": "#555B66"
+    }
+  ]
+}
