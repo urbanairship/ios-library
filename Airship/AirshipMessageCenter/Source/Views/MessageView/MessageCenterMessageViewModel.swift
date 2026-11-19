@@ -119,6 +119,13 @@ public final class MessageCenterMessageViewModel: ObservableObject {
         }
         
         self.fetchMessageTask = task
+        defer {
+            // Clear a finished fetch so a failure can be retried. A newer
+            // fetch may have replaced it already, so only clear our own.
+            if self.fetchMessageTask == task {
+                self.fetchMessageTask = nil
+            }
+        }
 
         let result = try await task.value
         self.message = result
