@@ -102,7 +102,7 @@ struct MessageCenterWebView: AirshipNativeViewRepresentable {
             coordinator.nativeBridgeExtensionDelegate = delegate
 
             let request = try await self.request()
-            _ = webView.load(request)
+            coordinator.currentNavigation = webView.load(request)
             self.isWebViewLoading = true
         } catch {
             self.phase = .error(.from(error))
@@ -129,6 +129,7 @@ struct MessageCenterWebView: AirshipNativeViewRepresentable {
         private let parent: MessageCenterWebView
         private let challengeResolver: ChallengeResolver
         let nativeBridge: NativeBridge
+        var currentNavigation: WKNavigation?
         var nativeBridgeExtensionDelegate: (any NativeBridgeExtensionDelegate)? {
             didSet {
                 self.nativeBridge.nativeBridgeExtensionDelegate = self.nativeBridgeExtensionDelegate
@@ -164,6 +165,27 @@ struct MessageCenterWebView: AirshipNativeViewRepresentable {
             withError error: any Error
         ) {
             Task { @MainActor in
+                await parent.pageFinished(error: error)
+            }
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            didFailProvisionalNavigation navigation: WKNavigation!,
+            withError error: any Error
+        ) {
+            // Only the body load the SDK started can fail the message. Cancelled
+            // loads and navigations started by the page are not errors here.
+            guard
+                let navigation, navigation === currentNavigation,
+                (error as NSError).code != NSURLErrorCancelled
+            else {
+                return
+            }
+
+            Task { @MainActor in
+                guard navigation === self.currentNavigation else { return }
+                self.currentNavigation = nil
                 await parent.pageFinished(error: error)
             }
         }
