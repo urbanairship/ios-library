@@ -48,10 +48,17 @@ final class DefaultThomasImageLoader: ThomasImageLoader {
         guard let imageProvider, !urls.isEmpty else { return }
 
         let identifier = UUID().uuidString
-        let cachedAssets = try await assetCacheManager.cacheAssets(
-            identifier: identifier,
-            assets: urls
-        )
+        let cachedAssets: any AirshipCachedAssetsProtocol
+        do {
+            cachedAssets = try await assetCacheManager.cacheAssets(
+                identifier: identifier,
+                assets: urls
+            )
+        } catch {
+            // A failed or cancelled prefetch can leave partial files behind
+            await assetCacheManager.clearCache(identifier: identifier)
+            throw error
+        }
 
         let child = NonExtendableAssetCacheImageProvider { url in
             guard

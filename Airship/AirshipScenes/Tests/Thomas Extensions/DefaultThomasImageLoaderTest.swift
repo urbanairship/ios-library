@@ -81,6 +81,27 @@ struct DefaultThomasImageLoaderTest {
         loader.releaseAll()
         #expect(provider.removedTokens.isEmpty)
     }
+
+    @Test
+    func prefetchClearsCacheWhenCachingFails() async throws {
+        struct CacheFailure: Error {}
+
+        let provider = TestImageProvider()
+        let assetManager = TestAssetManager()
+        await assetManager.setCacheError(CacheFailure())
+        let loader = DefaultThomasImageLoader(
+            imageProvider: provider,
+            assetCacheManager: assetManager
+        )
+
+        await #expect(throws: CacheFailure.self) {
+            try await loader.prefetch(urls: ["https://example.com/a.png"])
+        }
+
+        let identifier = try #require(await assetManager.cacheCalls.first?.identifier)
+        #expect(await assetManager.clearedIdentifiers == [identifier])
+        #expect(provider.addedChildCount == 0)
+    }
 }
 
 // MARK: - Test doubles
@@ -112,9 +133,15 @@ private final class TestImageProvider: AirshipImageProvider {
 private final actor TestAssetManager: AssetCacheManagerProtocol {
     private(set) var cacheCalls: [(identifier: String, assets: [String])] = []
     private(set) var clearedIdentifiers: [String] = []
+    var cacheError: (any Error)?
+
+    func setCacheError(_ error: (any Error)?) {
+        cacheError = error
+    }
 
     func cacheAssets(identifier: String, assets: [String]) async throws -> any AirshipCachedAssetsProtocol {
         cacheCalls.append((identifier, assets))
+        if let cacheError { throw cacheError }
         return EmptyAirshipCachedAssets()
     }
 
