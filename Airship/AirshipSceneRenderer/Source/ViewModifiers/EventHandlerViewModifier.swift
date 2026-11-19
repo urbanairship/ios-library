@@ -18,6 +18,7 @@ extension EventHandlerViewModifier {
     /// Runs ``ThomasState/process(outcomes:actionsDelegate:)`` with the same delegation rules as tap / form handlers.
     internal static func processOutcomes(
         _ outcomes: [ThomasOutcome],
+        formFieldValue: ThomasFormField.Value? = nil,
         thomasState: ThomasState,
         thomasEnvironment: ThomasEnvironment,
         layoutState: LayoutState?
@@ -25,6 +26,7 @@ extension EventHandlerViewModifier {
         guard !outcomes.isEmpty else { return }
         await thomasState.process(
             outcomes: outcomes,
+            formFieldValue: formFieldValue,
             actionsDelegate: { entry in
                 switch entry {
                 case .dismiss(let outcome):
@@ -88,6 +90,7 @@ internal struct EventHandlerViewModifier: ViewModifier {
         Task { [thomasState, thomasEnvironment, layoutState] in
             await Self.processOutcomes(
                 outcomes,
+                formFieldValue: formFieldValue,
                 thomasState: thomasState,
                 thomasEnvironment: thomasEnvironment,
                 layoutState: layoutState

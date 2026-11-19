@@ -79,6 +79,23 @@ struct EventHandlerViewModifierOutcomeTest {
         #expect(delegate.dismissals == [true])
         #expect(env.isDismissed == true)
     }
+
+    @Test
+    func processOutcomesCopiesFormValueIntoState() async {
+        let env = ThomasEnvironment(delegate: EventHandlerOutcomeTestDelegate(), extensions: TestThomasExtensions(), pagerTracker: nil, timer: EventHandlerOutcomeTestTimer(), onDismiss: nil)
+        let mutableState = ThomasState.MutableState(initialState: [:])
+        let thomasState = ThomasState(mutableState: mutableState, onStateChange: { _ in })
+
+        await EventHandlerViewModifier.processOutcomes(
+            [ThomasStateAction.formValue(.init(key: "copied")).asOutcome],
+            formFieldValue: .toggle(false),
+            thomasState: thomasState,
+            thomasEnvironment: env,
+            layoutState: .empty
+        )
+
+        #expect(mutableState.state.object?["copied"] == .bool(false))
+    }
 }
 
 // MARK: - Local test doubles
