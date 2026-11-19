@@ -203,8 +203,8 @@ extension Image {
         let roomHeight = constraints.measuredAxes.contains(.vertical) ? nil : constraints.maxHeight
         // Only ever tightens a maximum that is already there: with none, the frame hugs the image,
         // and adding one would make it fill whatever it is offered up to the fitted length.
-        let maxWidth = roomWidth.map { min($0, fittedLength(on: .horizontal, constraints: constraints, imageSize: imageSize) ?? $0) }
-        let maxHeight = roomHeight.map { min($0, fittedLength(on: .vertical, constraints: constraints, imageSize: imageSize) ?? $0) }
+        let maxWidth = roomWidth.map { min($0, constraints.fittedLength(on: .horizontal, imageSize: imageSize) ?? $0) }
+        let maxHeight = roomHeight.map { min($0, constraints.fittedLength(on: .vertical, imageSize: imageSize) ?? $0) }
 
         // Only the keyboard: a pinned background must not rescale when the keyboard shows up
         // (Mobile-5409). An auto-height image has no fixed box to defend, and ignoring the
@@ -215,30 +215,6 @@ extension Image {
             .modifier(HuggingCap(maxWidth: maxWidth, maxHeight: maxHeight, alignment: alignment))
             .ignoresSafeArea(.keyboard)
             .clipped()
-    }
-
-    /// Returns the length an `auto` axis needs to show the whole image across the other axis, or
-    /// nil where this axis has a length of its own or the other axis has nothing to measure from.
-    ///
-    /// A frame with only a maximum takes all it is offered up to that maximum, so without this an
-    /// `auto` axis grows to its ceiling and the image letterboxes inside the extra length.
-    ///
-    /// - Parameters:
-    ///   - axis: The axis to bound.
-    ///   - constraints: The media's constraints.
-    ///   - imageSize: The image's own size, for its aspect.
-    /// - Returns: The fitted length on `axis`, or nil.
-    private func fittedLength(on axis: Axis, constraints: ViewConstraints, imageSize: CGSize) -> CGFloat? {
-        guard imageSize.width > 0, imageSize.height > 0, constraints.resolvedLength(on: axis) == nil else {
-            return nil
-        }
-        let other: Axis = axis == .vertical ? .horizontal : .vertical
-        guard let basis = (constraints.resolvedLength(on: other) ?? constraints.limit(on: other))?.safeValue else {
-            return nil
-        }
-        return axis == .vertical
-            ? basis * imageSize.height / imageSize.width
-            : basis * imageSize.width / imageSize.height
     }
 }
 
@@ -508,6 +484,37 @@ func shouldShowMediaWhole(constraints: ViewConstraints, aspectRatio: CGFloat) ->
     case (nil, nil):
         return constraints.limit(on: .horizontal) == nil
             && constraints.limit(on: .vertical) == nil
+    }
+}
+
+extension ViewConstraints {
+    /// Returns the length an `auto` axis needs to show the whole image across the other axis, or
+    /// nil where this axis has a length of its own or the other axis has nothing to measure from.
+    ///
+    /// A frame with only a maximum takes all it is offered up to that maximum, so without this an
+    /// `auto` axis grows to its ceiling and the image letterboxes inside the extra length.
+    ///
+    /// A pinned other axis is nothing to measure from: it is this view's own extent handed back as
+    /// a floor it may grow past, and a length derived from it holds both axes at that first extent.
+    ///
+    /// - Parameters:
+    ///   - axis: The axis to bound.
+    ///   - imageSize: The image's own size, for its aspect.
+    /// - Returns: The fitted length on `axis`, or nil.
+    func fittedLength(on axis: Axis, imageSize: CGSize) -> CGFloat? {
+        guard imageSize.width > 0, imageSize.height > 0, resolvedLength(on: axis) == nil else {
+            return nil
+        }
+        let other: Axis = axis == .vertical ? .horizontal : .vertical
+        let otherSet: Axis.Set = other == .vertical ? .vertical : .horizontal
+        guard !pinnedAxes.contains(otherSet),
+              let basis = (resolvedLength(on: other) ?? limit(on: other))?.safeValue
+        else {
+            return nil
+        }
+        return axis == .vertical
+            ? basis * imageSize.height / imageSize.width
+            : basis * imageSize.width / imageSize.height
     }
 }
 

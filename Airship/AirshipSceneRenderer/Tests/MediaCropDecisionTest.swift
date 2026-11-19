@@ -133,4 +133,22 @@ struct MediaCropDecisionTest {
             ) == false
         )
     }
+
+    @Test("a center_inside auto width is not capped by the aspect of a pinned height")
+    func pinnedHeightDoesNotCapAutoWidth() {
+        let pinned = constraints(
+            maxWidth: 180,
+            maxHeight: 20,
+            minHeight: 20,
+            measuredAxes: .vertical,
+            pinnedAxes: .vertical
+        )
+        #expect(pinned.fittedLength(on: .horizontal, imageSize: CGSize(width: 200, height: 100)) == nil)
+    }
+
+    @Test("a center_inside auto width is capped by the aspect of a real height ceiling")
+    func realHeightCeilingCapsAutoWidth() {
+        let ceiling = constraints(maxWidth: 180, maxHeight: 20)
+        #expect(ceiling.fittedLength(on: .horizontal, imageSize: CGSize(width: 200, height: 100)) == 40)
+    }
 }
