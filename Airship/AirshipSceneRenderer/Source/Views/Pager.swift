@@ -481,8 +481,8 @@ struct Pager: View {
                 }
             }
         }
-        .frame(width: width, alignment: .top)
-        .airshipHeight(height, floor: pagerHeightIsFloor, alignment: .top)
+        .frame(width: width, alignment: .center)
+        .airshipHeight(height, floor: pagerHeightIsFloor, alignment: .center)
         .environment(
             \.isButtonActionsEnabled,
              (!self.isLegacyPageSwipeEnabled || self.translation == 0)

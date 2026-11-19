@@ -325,6 +325,20 @@ fileprivate struct ContainerLayout: Layout {
             maxHeight = max(maxHeight, size.height.safeValue ?? 0)
         }
 
+        // No larger than the space we were given, so an item taller than that overflows from where
+        // its own position puts it inside us. Reporting the item's full extent instead hands the
+        // overflow to the frame above, which centres it whatever the item asked for.
+        //
+        // Only a real ceiling. One derived from measuring an ancestor is that ancestor's last answer,
+        // and capping at it lets a container shrink each pass and never grow back -- down to whatever
+        // item can't be squeezed.
+        if let ceiling = constraints.maxWidth, caps(.horizontal) {
+            maxWidth = min(maxWidth, ceiling)
+        }
+        if let ceiling = constraints.maxHeight, caps(.vertical) {
+            maxHeight = min(maxHeight, ceiling)
+        }
+
         // A floor from flooringMeasuredShare, not just the children's own extent — otherwise this
         // reports (and gets placed at) their small natural size, and the outer frame that does read
         // the floor centers that whole island inside the larger space instead of us filling it, which
@@ -333,6 +347,12 @@ fileprivate struct ContainerLayout: Layout {
         maxHeight = max(maxHeight, constraints.minHeight ?? 0)
 
         return CGSize(width: maxWidth, height: maxHeight)
+    }
+
+    /// Whether `constraints`' maximum on an axis is space this container was actually given: not a
+    /// scroll's open axis, and not a length worked out from measuring an ancestor.
+    private func caps(_ axis: Axis.Set) -> Bool {
+        !constraints.uncappedAxes.contains(axis) && !constraints.measuredAxes.contains(axis)
     }
 
     func placeSubviews(
