@@ -361,6 +361,18 @@ struct AssetCacheManagerTest {
 
     /// Tests that a failed download leaves the asset uncached and a later attempt for the same identifier can retry and succeed
     @Test
+    func testAssetFilenameDiffersByHostAndQuery() throws {
+        let filenames = [
+            "https://airship.com/promo.mp4",
+            "https://airship.com/promo.mp4?lang=en",
+            "https://airship.com/promo.mp4?lang=fr",
+            "https://other.com/promo.mp4",
+        ].map { URL(string: $0)!.assetFilename }
+
+        #expect(Set(filenames).count == 4)
+    }
+
+    @Test
     func testFailedDownloadIsRetryable() async throws {
         let downloader = TestAssetDownloader()
         downloader.downloadResult = .failure(URLError(.badServerResponse))

@@ -76,7 +76,11 @@ final class AirshipLayoutDisplayAdapter: DisplayAdapter {
                     return true
                 }
             case .image(url: let url, prefetch: let prefetch):
-                if let url = URL(string: url), prefetch, !assets.isCached(remoteURL: url) {
+                // An image the layout opted out of caching loads from the network on display
+                if !prefetch {
+                    return true
+                }
+                if let url = URL(string: url), !assets.isCached(remoteURL: url) {
                     return true
                 }
             @unknown default:

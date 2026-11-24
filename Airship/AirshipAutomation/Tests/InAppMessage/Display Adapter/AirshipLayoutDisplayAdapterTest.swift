@@ -81,7 +81,7 @@ struct AirshipLayoutDisplayAdapterTest {
     func testIsReadySceneVideoAsset() async throws {
         let message = InAppMessage(
             name: "scene video",
-            displayContent: .airshipLayout(try Self.layout(mediaType: "video"))
+            displayContent: .airshipLayout(try Self.layout(mediaType: "video", prefetch: true))
         )
 
         let adapter = try makeAdapter(message)
@@ -93,6 +93,29 @@ struct AirshipLayoutDisplayAdapterTest {
         self.assets.cached.append(URL(string: "https://example.com/video.mp4")!)
         isReady = await adapter.isReady
         #expect(isReady)
+    }
+
+    @Test
+    func testIsReadySceneMediaNotPrefetched() async throws {
+        for (mediaType, prefetch) in [("video", nil), ("image", false)] as [(String, Bool?)] {
+            let message = InAppMessage(
+                name: "scene media",
+                displayContent: .airshipLayout(try Self.layout(mediaType: mediaType, prefetch: prefetch))
+            )
+
+            let adapter = try makeAdapter(message)
+
+            // Media the layout doesn't prefetch loads on display, so it needs the network
+            self.assets.cached = [URL(string: "https://example.com/video.mp4")!]
+
+            await networkChecker.setConnected(false)
+            var isReady = await adapter.isReady
+            #expect(!(isReady))
+
+            await networkChecker.setConnected(true)
+            isReady = await adapter.isReady
+            #expect(isReady)
+        }
     }
 
     @Test
@@ -192,7 +215,8 @@ struct AirshipLayoutDisplayAdapterTest {
         }
     }
 
-    private static func layout(mediaType: String) throws -> AirshipLayout {
+    private static func layout(mediaType: String, prefetch: Bool? = nil) throws -> AirshipLayout {
+        let flag = prefetch.map { #", "prefetch": \#($0)"# } ?? ""
         let json = """
         {
           "version": 1,
@@ -206,7 +230,7 @@ struct AirshipLayoutDisplayAdapterTest {
             "type": "media",
             "media_type": "\(mediaType)",
             "media_fit": "center_inside",
-            "url": "https://example.com/video.mp4"
+            "url": "https://example.com/video.mp4"\(flag)
           }
         }
         """

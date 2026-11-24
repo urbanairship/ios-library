@@ -880,6 +880,9 @@ indirect enum ThomasViewInfo: ThomasSerializable {
             var video: Video?
             var cropPosition: ThomasPosition?
             var identifier: String?
+            /// Whether to download the media before display. Defaults to true for images and
+            /// false for video, so a long video streams instead of delaying the message.
+            var prefetch: Bool?
 
             private enum CodingKeys: String, CodingKey {
                 case mediaType = "media_type"
@@ -890,6 +893,7 @@ indirect enum ThomasViewInfo: ThomasSerializable {
                 case cropPosition = "position"
                 case type
                 case identifier
+                case prefetch
             }
         }
     }

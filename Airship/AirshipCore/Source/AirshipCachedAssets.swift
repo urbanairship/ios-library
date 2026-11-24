@@ -70,6 +70,6 @@ struct AirshipCachedAssets: AirshipCachedAssetsProtocol, Equatable {
 extension URL {
     /// Name of the file an asset fetched from this URL is cached under
     var assetFilename: String {
-        AirshipUtils.sha256Hash(input: self.path)
+        AirshipUtils.sha256Hash(input: self.absoluteString)
     }
 }

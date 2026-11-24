@@ -7,8 +7,8 @@ import Foundation
 @_spi(AirshipInternal)
 public enum URLInfo: Sendable, Equatable {
     case web(url: String, requireNetwork: Bool = true)
-    /// `prefetch` is set only for a plain `video` file. YouTube and Vimeo are web embeds and
-    /// can't be downloaded ahead of time.
+    /// `prefetch` is set only for a plain `video` file whose layout opts in. YouTube and Vimeo
+    /// are web embeds and can't be downloaded ahead of time.
     case video(url: String, requireNetwork: Bool = true, prefetch: Bool = false)
     case image(url: String, prefetch: Bool = true)
 }
@@ -20,13 +20,14 @@ extension ThomasViewInfo {
             case .media(let info):
                 switch info.properties.mediaType {
                 case .image:
-                    var images: [URLInfo] = [.image(url: info.properties.url)]
-                    images.append(contentsOf: info.properties.urlSelectors.imageURLInfos)
+                    let prefetch = info.properties.prefetch ?? true
+                    var images: [URLInfo] = [.image(url: info.properties.url, prefetch: prefetch)]
+                    images.append(contentsOf: info.properties.urlSelectors.imageURLInfos(prefetch: prefetch))
                     for override in info.overrides?.url ?? [] {
-                        if let url = override.value { images.append(.image(url: url)) }
+                        if let url = override.value { images.append(.image(url: url, prefetch: prefetch)) }
                     }
                     for override in info.overrides?.urlSelectors ?? [] {
-                        images.append(contentsOf: override.value.imageURLInfos)
+                        images.append(contentsOf: override.value.imageURLInfos(prefetch: prefetch))
                     }
                     return images
                 case .youtube:
@@ -34,9 +35,10 @@ extension ThomasViewInfo {
                 case .vimeo:
                     return [.video(url: info.properties.url)]
                 case .video:
-                    var videos: [URLInfo] = [.prefetchableVideo(url: info.properties.url)]
+                    let prefetch = info.properties.prefetch ?? false
+                    var videos: [URLInfo] = [.videoFile(url: info.properties.url, prefetch: prefetch)]
                     for override in info.overrides?.url ?? [] {
-                        if let url = override.value { videos.append(.prefetchableVideo(url: url)) }
+                        if let url = override.value { videos.append(.videoFile(url: url, prefetch: prefetch)) }
                     }
                     return videos
                 }
@@ -110,18 +112,21 @@ private extension ThomasBackground {
         guard case .media(let media) = self else { return [] }
         switch media.mediaType {
         case .image:
-            var images: [URLInfo] = [.image(url: media.url)] + media.urlSelectors.imageURLInfos
+            let prefetch = media.prefetch ?? true
+            var images: [URLInfo] = [.image(url: media.url, prefetch: prefetch)]
+            images.append(contentsOf: media.urlSelectors.imageURLInfos(prefetch: prefetch))
             for override in media.overrides?.url ?? [] {
-                if let url = override.value { images.append(.image(url: url)) }
+                if let url = override.value { images.append(.image(url: url, prefetch: prefetch)) }
             }
             for override in media.overrides?.urlSelectors ?? [] {
-                images.append(contentsOf: override.value.imageURLInfos)
+                images.append(contentsOf: override.value.imageURLInfos(prefetch: prefetch))
             }
             return images
         case .video:
-            var videos: [URLInfo] = [.prefetchableVideo(url: media.url)]
+            let prefetch = media.prefetch ?? false
+            var videos: [URLInfo] = [.videoFile(url: media.url, prefetch: prefetch)]
             for override in media.overrides?.url ?? [] {
-                if let url = override.value { videos.append(.prefetchableVideo(url: url)) }
+                if let url = override.value { videos.append(.videoFile(url: url, prefetch: prefetch)) }
             }
             return videos
         case .youtube, .vimeo:
@@ -131,12 +136,13 @@ private extension ThomasBackground {
 }
 
 private extension URLInfo {
-    /// A `video` file to download before display. HLS and DASH manifests stream as before: a
-    /// local copy of the manifest alone can't play, since its segments are relative to the remote URL.
-    static func prefetchableVideo(url: String) -> URLInfo {
+    /// A `video` file, downloaded before display only when the layout opts in with `prefetch`.
+    /// HLS and DASH manifests always stream: a local copy of the manifest alone can't play,
+    /// since its segments are relative to the remote URL.
+    static func videoFile(url: String, prefetch: Bool) -> URLInfo {
         let pathExtension = URL(string: url)?.pathExtension.lowercased()
         let isStreamingManifest = pathExtension == "m3u8" || pathExtension == "mpd"
-        return .video(url: url, prefetch: !isStreamingManifest)
+        return .video(url: url, prefetch: prefetch && !isStreamingManifest)
     }
 }
 
@@ -162,10 +168,14 @@ private extension Optional where Wrapped == [ThomasMediaUrlSelector] {
     /// Platform-specific selectors for other platforms are excluded since they can never match,
     /// but all dark_mode variants are included because the user can switch modes at runtime.
     var imageURLInfos: [URLInfo] {
+        imageURLInfos(prefetch: true)
+    }
+
+    func imageURLInfos(prefetch: Bool) -> [URLInfo] {
         guard let selectors = self else { return [] }
         return selectors.compactMap { selector in
             if let platform = selector.platform, platform != .ios { return nil }
-            return .image(url: selector.url)
+            return .image(url: selector.url, prefetch: prefetch)
         }
     }
 }

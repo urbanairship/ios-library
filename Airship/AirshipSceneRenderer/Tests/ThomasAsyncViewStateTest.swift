@@ -406,6 +406,32 @@ struct ThomasAsyncViewStateTest {
     }
 
     @Test
+    func resolveDoesNotPrefetchImageThatOptsOut() async throws {
+        let json = """
+        {
+          "media_fit": "center_inside",
+          "media_type": "image",
+          "type": "media",
+          "url": "https://cdn.example.com/async-asset.png",
+          "prefetch": false
+        }
+        """
+        let testResolver = resolver([.success(Data(json.utf8))])
+        let imageLoader = StubThomasImageLoader()
+        let state = ThomasAsyncViewState(
+            properties: try makeProperties(),
+            resolver: testResolver,
+            imageLoader: imageLoader,
+            taskSleeper: RecordingTaskSleeper()
+        )
+
+        try await state.resolve()
+
+        #expect(state.response != nil)
+        #expect(imageLoader.prefetchInvocations.isEmpty)
+    }
+
+    @Test
     func resolveWithNoImageUrlsDoesNotPrefetch() async throws {
         let testResolver = resolver([.success(validViewInfoJSONData)])
         let imageLoader = StubThomasImageLoader()

@@ -110,6 +110,60 @@ struct InAppMessageAutomationPreparerTest {
     }
 
     @Test
+    func testPrepareSkipsMediaNotPrefetched() async throws {
+        func media(_ type: String, _ url: String, _ flag: String = "") -> String {
+            """
+            {
+              "size": { "width": "100%", "height": "auto" },
+              "view": { "type": "media", "media_type": "\(type)", "media_fit": "center_inside", "url": "\(url)"\(flag) }
+            }
+            """
+        }
+        let json = """
+        {
+          "version": 1,
+          "presentation": {
+            "type": "modal",
+            "default_placement": {
+              "size": { "width": "100%", "height": "100%" }
+            }
+          },
+          "view": {
+            "type": "linear_layout",
+            "direction": "vertical",
+            "items": [
+              \(media("video", "https://example.com/default.mp4")),
+              \(media("image", "https://example.com/opted-out.png", #", "prefetch": false"#)),
+              \(media("image", "https://example.com/default.png"))
+            ]
+          }
+        }
+        """
+        let message = InAppMessage(
+            name: "scene",
+            displayContent: .airshipLayout(
+                try JSONDecoder().decode(AirshipLayout.self, from: json.data(using: .utf8)!)
+            )
+        )
+
+        self.displayCoordinatorManager.onCoordinator = { _ in TestDisplayCoordinator() }
+        self.displayAdapterFactory.onMake = { _ in TestDisplayAdapter() }
+
+        try await confirmation { cached in
+            await self.assetManager.setOnCache { _, assets in
+                #expect(assets == ["https://example.com/default.png"])
+                cached()
+                return TestCachedAssets()
+            }
+
+            guard case .prepared = try await self.preparer.prepare(data: message, preparedScheduleInfo: preparedScheduleInfo) else {
+                Issue.record("Expected .prepared result")
+                return
+            }
+        }
+    }
+
+    @Test
     func testPrepareCachesSceneVideoNotEmbeds() async throws {
         let json = """
         {
@@ -130,7 +184,8 @@ struct InAppMessageAutomationPreparerTest {
                   "type": "media",
                   "media_type": "video",
                   "media_fit": "center_inside",
-                  "url": "https://example.com/video.mp4"
+                  "url": "https://example.com/video.mp4",
+                  "prefetch": true
                 }
               },
               {
@@ -200,7 +255,8 @@ struct InAppMessageAutomationPreparerTest {
                   "type": "media",
                   "media_type": "video",
                   "media_fit": "center_inside",
-                  "url": "https://example.com/video.mp4"
+                  "url": "https://example.com/video.mp4",
+                  "prefetch": true
                 }
               },
               {
@@ -261,7 +317,8 @@ struct InAppMessageAutomationPreparerTest {
             "type": "media",
             "media_type": "video",
             "media_fit": "center_inside",
-            "url": "https://example.com/video.mp4"
+            "url": "https://example.com/video.mp4",
+            "prefetch": true
           }
         }
         """

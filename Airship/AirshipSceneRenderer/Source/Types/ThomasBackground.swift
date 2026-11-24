@@ -152,6 +152,7 @@ enum ThomasBackground: Codable, Equatable, Sendable {
             var blendMode: ThomasBlendMode?
             var opacity: Double?
             var overrides: ThomasViewInfo.Media.Overrides?
+            var prefetch: Bool?
 
             enum CodingKeys: String, CodingKey {
                 case type
@@ -163,6 +164,7 @@ enum ThomasBackground: Codable, Equatable, Sendable {
                 case blendMode = "blend_mode"
                 case opacity
                 case overrides = "view_overrides"
+                case prefetch
             }
         }
 
@@ -176,6 +178,7 @@ enum ThomasBackground: Codable, Equatable, Sendable {
             var video: ThomasViewInfo.Media.Video?
             var blendMode: ThomasBlendMode?
             var opacity: Double?
+            var prefetch: Bool?
             /// The in-flow `media` view this layer plays through, decoded from the same JSON.
             let playerInfo: ThomasViewInfo.Media
 
@@ -189,6 +192,7 @@ enum ThomasBackground: Codable, Equatable, Sendable {
                 self.video = try container.decodeIfPresent(ThomasViewInfo.Media.Video.self, forKey: .video)
                 self.blendMode = try container.decodeIfPresent(ThomasBlendMode.self, forKey: .blendMode)
                 self.opacity = try container.decodeIfPresent(Double.self, forKey: .opacity)
+                self.prefetch = try container.decodeIfPresent(Bool.self, forKey: .prefetch)
 
                 self.playerInfo = try ThomasViewInfo.Media(from: decoder)
             }
@@ -203,6 +207,7 @@ enum ThomasBackground: Codable, Equatable, Sendable {
                 case video
                 case blendMode = "blend_mode"
                 case opacity
+                case prefetch
             }
         }
 
@@ -246,6 +251,13 @@ enum ThomasBackground: Codable, Equatable, Sendable {
             switch self {
             case .image(let info): info.overrides
             case .video(let info): info.playerInfo.overrides
+            }
+        }
+
+        var prefetch: Bool? {
+            switch self {
+            case .image(let info): info.prefetch
+            case .video(let info): info.prefetch
             }
         }
 

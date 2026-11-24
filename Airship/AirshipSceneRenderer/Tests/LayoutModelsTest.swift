@@ -463,6 +463,7 @@ struct LayoutModelsTest {
                                 "media_type": "video",
                                 "url": "https://example.com/loop.mp4",
                                 "media_fit": "fit_crop",
+                                "prefetch": true,
                                 "parallax": { "factor": 0.3 }
                             }
                         ]
@@ -496,13 +497,56 @@ struct LayoutModelsTest {
                     "type": "media",
                     "media_type": "\(mediaType)",
                     "media_fit": "center_inside",
-                    "url": "\(url)"
+                    "url": "\(url)",
+                    "prefetch": true
                 }
             }
             """
 
         let layout = try decode(json.data(using: .utf8)!)
         #expect(layout.urlInfos == [.video(url: url, prefetch: prefetch)])
+    }
+
+    @Test(arguments: [
+        ("image", nil, URLInfo.image(url: "https://example.com/media", prefetch: true)),
+        ("image", false, URLInfo.image(url: "https://example.com/media", prefetch: false)),
+        ("video", nil, URLInfo.video(url: "https://example.com/media", prefetch: false)),
+        ("video", true, URLInfo.video(url: "https://example.com/media", prefetch: true)),
+    ])
+    func mediaPrefetchFlag(mediaType: String, prefetch: Bool?, expected: URLInfo) throws {
+        let flag = prefetch.map { #", "prefetch": \#($0)"# } ?? ""
+        let media = """
+            "type": "media", "media_type": "\(mediaType)", "media_fit": "center_inside",
+            "url": "https://example.com/media"\(flag)
+            """
+
+        let view = try decode(Data("""
+            {
+                "presentation": {
+                    "type": "modal",
+                    "default_placement": { "size": { "width": "100%", "height": "100%" } }
+                },
+                "version": 1,
+                "view": { \(media) }
+            }
+            """.utf8))
+        #expect(view.urlInfos == [expected])
+
+        let background = try decode(Data("""
+            {
+                "presentation": {
+                    "type": "modal",
+                    "default_placement": { "size": { "width": "100%", "height": "100%" } }
+                },
+                "version": 1,
+                "view": { "type": "container", "items": [], "backgrounds": [{ \(media) }] }
+            }
+            """.utf8))
+        #expect(background.urlInfos == [expected])
+
+        // The flag survives re-encoding
+        #expect(try decode(JSONEncoder().encode(view)).urlInfos == [expected])
+        #expect(try decode(JSONEncoder().encode(background)).urlInfos == [expected])
     }
 
     @Test

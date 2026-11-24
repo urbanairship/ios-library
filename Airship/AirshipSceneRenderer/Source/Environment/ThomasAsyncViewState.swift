@@ -189,7 +189,7 @@ final class ThomasAsyncViewState: ObservableObject {
 
     private func imageURLStrings(from layout: ThomasViewInfo) -> [String] {
         layout.urlInfos.compactMap { info in
-            if case .image(let url, _) = info {
+            if case .image(let url, let prefetch) = info, prefetch {
                 return url
             }
             return nil
