@@ -171,7 +171,8 @@ struct MessageCenterListTest {
 
         inbox.enabled = true
 
-        let fromInbox = await self.inbox.user
+        // Read through the new inbox so the reset on startup finishes first.
+        let fromInbox = await inbox.user
         let fromStore = await self.store.user
 
         #expect(fromInbox == nil)
@@ -191,6 +192,21 @@ struct MessageCenterListTest {
 
         #expect(messages.count == 3)
 
+    }
+
+    @Test
+    func testDisablingUpdatesOpenMessageStreams() async throws {
+        self.inbox.enabled = true
+        try await self.store.updateMessages(
+            messages: MessageCenterMessage.generateMessages(2),
+            lastModifiedTime: ""
+        )
+
+        var updates = self.inbox.messageUpdates.makeAsyncIterator()
+        #expect(await updates.next()?.count == 2)
+
+        self.inbox.enabled = false
+        #expect(await updates.next()?.count == 0)
     }
 
     @Test

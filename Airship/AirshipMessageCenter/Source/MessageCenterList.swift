@@ -110,6 +110,7 @@ final class DefaultMessageCenterInbox: InternalMessageCenterInbox, Sendable {
         case local
         case refreshSucess
         case refreshFailed
+        case enabledChanged
     }
 
     private let updateWorkID = "Airship.MessageCenterInbox#update"
@@ -136,6 +137,8 @@ final class DefaultMessageCenterInbox: InternalMessageCenterInbox, Sendable {
         set {
             if (_enabled.setValue(newValue)) {
                 self.dispatchUpdateWorkRequest()
+                // Messages and unread count depend on enabled, so tell open lists now.
+                Task { [weak self] in await self?.sendUpdate(.enabledChanged) }
             }
         }
     }
@@ -300,6 +303,8 @@ final class DefaultMessageCenterInbox: InternalMessageCenterInbox, Sendable {
                     object: nil
                 )
                 
+                // The refresh dispatched on enable sets up expiry itself.
+                guard update != .enabledChanged else { continue }
                 await self?.setupRefreshOnMessageExpires()
             }
         }
