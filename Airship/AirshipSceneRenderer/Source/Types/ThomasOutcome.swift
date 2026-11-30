@@ -17,6 +17,7 @@ enum ThomasOutcome: ThomasSerializable {
     case stateAction(StateActionOutcome)
     case form(FormOutcome)
     case asyncView(AsyncViewOutcome)
+    case subscriptions(SubscriptionsOutcome)
 
     enum OutcomeType: String, Codable, Sendable {
         case airshipAction = "airship_action"
@@ -29,6 +30,7 @@ enum ThomasOutcome: ThomasSerializable {
         case stateAction = "state_action"
         case form = "form"
         case asyncView = "async_view"
+        case subscriptions
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -50,6 +52,7 @@ enum ThomasOutcome: ThomasSerializable {
         case .stateAction: .stateAction(try StateActionOutcome(from: decoder))
         case .form: .form(try FormOutcome(from: decoder))
         case .asyncView: .asyncView(try AsyncViewOutcome(from: decoder))
+        case .subscriptions: .subscriptions(try SubscriptionsOutcome(from: decoder))
         }
     }
 
@@ -65,6 +68,7 @@ enum ThomasOutcome: ThomasSerializable {
         case .stateAction(let outcome): try outcome.encode(to: encoder)
         case .form(let outcome): try outcome.encode(to: encoder)
         case .asyncView(let outcome): try outcome.encode(to: encoder)
+        case .subscriptions(let outcome): try outcome.encode(to: encoder)
         }
     }
 
@@ -221,6 +225,134 @@ enum ThomasOutcome: ThomasSerializable {
         
         enum CodingKeys: String, CodingKey {
             case type, command, identifier
+        }
+    }
+
+    /// Changes the nearest `subscriptions_controller`'s subscriptions, or reads them again.
+    /// `refresh` reads the given kinds of list again, or every kind when none are given. While the
+    /// controller itself is in `error` it tries to load again, and while it is loading it does nothing.
+    struct SubscriptionsOutcome: ThomasSerializable {
+        let type: OutcomeType = .subscriptions
+        let identifier: String
+        let command: Command
+
+        enum CodingKeys: String, CodingKey {
+            case type, identifier
+        }
+        
+        init(identifier: String, command: Command) {
+            self.identifier = identifier
+            self.command = command
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.identifier = try container.decode(String.self, forKey: .identifier)
+            self.command = try Command(from: decoder)
+        }
+        
+        func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(identifier, forKey: .identifier)
+            try container.encode(type, forKey: .type)
+            try command.encode(to: encoder)
+        }
+        
+        enum Command: ThomasSerializable {
+            case subscribe(info: SubscriptionType)
+            case unsubscribe(info: SubscriptionType)
+            case toggle(info: SubscriptionType)
+            /// `types` is `nil` for every kind of list.
+            case refresh(types: [SubscriptionsListType]?)
+            
+            private enum CommandType: String, ThomasSerializable {
+                case subscribe, unsubscribe, toggle, refresh
+            }
+            
+            enum CodingKeys: String, CodingKey {
+                case command
+                case typesToRefresh = "types_to_refresh"
+            }
+            
+            init(from decoder: any Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                let type = try container.decode(CommandType.self, forKey: .command)
+                switch type {
+                case .refresh:
+                    self = .refresh(
+                        types: try container.decodeIfPresent(
+                            [SubscriptionsListType].self,
+                            forKey: .typesToRefresh
+                        )
+                    )
+                case .subscribe:
+                    self = .subscribe(info: try SubscriptionType(from: decoder))
+                case .unsubscribe:
+                    self = .unsubscribe(info: try SubscriptionType(from: decoder))
+                case .toggle:
+                    self = .toggle(info: try SubscriptionType(from: decoder))
+                }
+            }
+            
+            func encode(to encoder: any Encoder) throws {
+                var container = encoder.container(keyedBy: CodingKeys.self)
+                switch self {
+                case .subscribe(let info):
+                    try container.encode(CommandType.subscribe, forKey: .command)
+                    try info.encode(to: encoder)
+                case .unsubscribe(let info):
+                    try container.encode(CommandType.unsubscribe, forKey: .command)
+                    try info.encode(to: encoder)
+                case .toggle(let info):
+                    try container.encode(CommandType.toggle, forKey: .command)
+                    try info.encode(to: encoder)
+                case .refresh(let types):
+                    try container.encode(CommandType.refresh, forKey: .command)
+                    try container.encodeIfPresent(types, forKey: .typesToRefresh)
+                }
+            }
+        }
+        
+        enum SubscriptionType: ThomasSerializable {
+            case channel(subscriptionID: String)
+            case contact(subscriptionID: String, scopes: Set<String>)
+            
+            private enum Target: String, ThomasSerializable {
+                case channel, contact
+            }
+            
+            enum CodingKeys: String, CodingKey {
+                case scopes
+                case subscriptionType = "subscription_type"
+                case subscriptionID = "subscription_id"
+            }
+            
+            init(from decoder: any Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                let type = try container.decode(Target.self, forKey: .subscriptionType)
+                let subscriptionId = try container.decode(String.self, forKey: .subscriptionID)
+                
+                switch type {
+                case .channel:
+                    self = .channel(subscriptionID: subscriptionId)
+                case .contact:
+                    let scopes = try container.decode(Array<String>.self, forKey: .scopes).map { $0.lowercased() }
+                    self = .contact(subscriptionID: subscriptionId, scopes: Set(scopes))
+                }
+            }
+            
+            func encode(to encoder: any Encoder) throws {
+                var container = encoder.container(keyedBy: CodingKeys.self)
+                switch self {
+                case .channel(let subscriptionID):
+                    try container.encode(Target.channel, forKey: .subscriptionType)
+                    try container.encode(subscriptionID, forKey: .subscriptionID)
+                case .contact(let subscriptionID, let scopes):
+                    try container.encode(Target.contact, forKey: .subscriptionType)
+                    try container.encode(subscriptionID, forKey: .subscriptionID)
+                    try container.encode(scopes, forKey: .scopes)
+                }
+            }
         }
     }
 }

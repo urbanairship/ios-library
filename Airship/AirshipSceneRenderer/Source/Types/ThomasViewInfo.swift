@@ -44,6 +44,7 @@ indirect enum ThomasViewInfo: ThomasSerializable {
     case scoreToggleLayout(ScoreToggleLayout)
     case asyncViewController(AsyncViewController)
     case videoController(VideoController)
+    case subscriptionsController(SubscriptionsController)
 
     enum ViewType: String, Codable {
         case container
@@ -83,6 +84,7 @@ indirect enum ThomasViewInfo: ThomasSerializable {
         case scoreToggleLayout = "score_toggle_layout"
         case asyncViewController = "async_view_controller"
         case videoController = "video_controller"
+        case subscriptionsController = "subscriptions_controller"
     }
 
     protocol BaseInfo: ThomasSerializable {
@@ -149,6 +151,7 @@ indirect enum ThomasViewInfo: ThomasSerializable {
         case .scoreToggleLayout: .scoreToggleLayout(try ScoreToggleLayout(from: decoder))
         case .asyncViewController: .asyncViewController(try AsyncViewController(from: decoder))
         case .videoController: .videoController(try VideoController(from: decoder))
+        case .subscriptionsController: .subscriptionsController(try SubscriptionsController(from: decoder))
         }
     }
 
@@ -199,6 +202,7 @@ indirect enum ThomasViewInfo: ThomasSerializable {
         case .scoreToggleLayout(let info): try info.encode(to: encoder)
         case .asyncViewController(let info): try info.encode(to: encoder)
         case .videoController(let info): try info.encode(to: encoder)
+        case .subscriptionsController(let info): try info.encode(to: encoder)
         }
     }
 
@@ -1764,6 +1768,37 @@ indirect enum ThomasViewInfo: ThomasSerializable {
                 case videoScope = "video_scope"
                 case muteGroup = "mute_group"
                 case playGroup = "play_group"
+            }
+        }
+    }
+
+    struct SubscriptionsController: BaseInfo {
+        var commonProperties: CommonViewProperties
+        var commonOverrides: CommonViewOverrides?
+        var properties: Properties
+
+        func encode(to encoder: any Encoder) throws {
+            try encoder.encode(
+                properties: commonProperties, properties,
+                overrides: commonOverrides
+            )
+        }
+
+        init(from decoder: any Decoder) throws {
+            self.commonProperties = try decoder.decodeProperties()
+            self.properties = try decoder.decodeProperties()
+            self.commonOverrides = try decoder.decodeOverrides()
+        }
+
+        struct Properties: ThomasSerializable {
+            let type: ViewType = .subscriptionsController
+            var view: ThomasViewInfo
+            var identifier: String
+
+            enum CodingKeys: String, CodingKey {
+                case view
+                case identifier
+                case type
             }
         }
     }

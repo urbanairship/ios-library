@@ -51,6 +51,9 @@ public protocol ThomasExtensions: Sendable {
     /// platform. Defaulted to `nil`, a seed drawn per scene; set only for UI tests and screenshots.
     var randomSeed: String? { get }
 
+    /// Supplies the user's subscription lists to `subscriptions_controller` views.
+    var subscriptionsProvider: any SubscriptionsProvider { get }
+
 #if !os(tvOS) && !os(watchOS)
     /// Builds web views for `webView` layout nodes (renderer owns no WebKit/native bridge).
     var webViewFactory: any ThomasWebViewFactory { get }

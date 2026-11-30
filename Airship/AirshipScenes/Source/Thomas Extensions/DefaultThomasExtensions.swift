@@ -15,6 +15,7 @@ public struct DefaultThomasExtensions: ThomasExtensions {
     public let webViewChallengeResolver: (any AirshipWebViewChallengeResolver) = DefaultWebViewChallengeResolver()
     public let localizer: (any ThomasLocalizer) = DefaultThomasLocalizer()
     public let audienceEditor: (any ThomasAudienceEditor) = DefaultThomasAudienceEditor()
+    public let subscriptionsProvider: (any SubscriptionsProvider) = DefaultSubscriptionsProvider()
     public let imageLoader: any ThomasImageLoader
     public let videoCache: (any ThomasVideoCache)?
     public let actionRunner: any ThomasActionRunner
