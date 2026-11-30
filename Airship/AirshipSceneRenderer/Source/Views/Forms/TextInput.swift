@@ -268,7 +268,13 @@ struct TextInput: View {
         private var lastInput: String?
 
         @Published
-        fileprivate var selectedSMSLocale: ThomasSMSLocale?
+        fileprivate var selectedSMSLocale: ThomasSMSLocale? {
+            didSet {
+                // The text is unchanged, so revalidate it against the new country.
+                guard oldValue != selectedSMSLocale, formField != nil else { return }
+                self.formField = self.makeFormField(input: input)
+            }
+        }
         fileprivate let availableLocales: [ThomasSMSLocale]?
 
         @Published
