@@ -102,6 +102,50 @@ struct DefaultThomasImageLoaderTest {
         #expect(await assetManager.clearedIdentifiers == [identifier])
         #expect(provider.addedChildCount == 0)
     }
+
+    @Test
+    func prefetchVideosServesCachedFileAndReleasesIt() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let remote = URL(string: "https://example.com/clip.mp4")!
+        let cachedAssets = AirshipCachedAssets(directory: directory)
+        try Data("video".utf8).write(to: try #require(cachedAssets.cachedURL(remoteURL: remote)))
+
+        let assetManager = TestAssetManager()
+        await assetManager.setCachedAssets(cachedAssets)
+        // Videos don't need an image provider
+        let loader = DefaultThomasImageLoader(assetCacheManager: assetManager)
+
+        #expect(loader.cachedVideoURL(remoteURL: remote) == nil)
+
+        await loader.prefetchVideos(urls: [remote.absoluteString])
+
+        #expect(await assetManager.cacheCalls.first?.assets == [remote.absoluteString])
+        let playable = try #require(loader.cachedVideoURL(remoteURL: remote))
+        #expect(try Data(contentsOf: playable) == Data("video".utf8))
+
+        let identifier = try #require(await assetManager.cacheCalls.first?.identifier)
+        loader.releaseAll()
+        #expect(loader.cachedVideoURL(remoteURL: remote) == nil)
+        try await waitUntil { await assetManager.clearedIdentifiers == [identifier] }
+    }
+
+    @Test
+    func prefetchVideosFailureClearsCacheWithoutThrowing() async throws {
+        struct CacheFailure: Error {}
+
+        let assetManager = TestAssetManager()
+        await assetManager.setCacheError(CacheFailure())
+        let loader = DefaultThomasImageLoader(assetCacheManager: assetManager)
+
+        await loader.prefetchVideos(urls: ["https://example.com/clip.mp4"])
+
+        let identifier = try #require(await assetManager.cacheCalls.first?.identifier)
+        #expect(await assetManager.clearedIdentifiers == [identifier])
+        #expect(loader.cachedVideoURL(remoteURL: URL(string: "https://example.com/clip.mp4")!) == nil)
+    }
 }
 
 // MARK: - Test doubles
@@ -134,15 +178,20 @@ private final actor TestAssetManager: AssetCacheManagerProtocol {
     private(set) var cacheCalls: [(identifier: String, assets: [String])] = []
     private(set) var clearedIdentifiers: [String] = []
     var cacheError: (any Error)?
+    var cachedAssets: any AirshipCachedAssetsProtocol = EmptyAirshipCachedAssets()
 
     func setCacheError(_ error: (any Error)?) {
         cacheError = error
     }
 
+    func setCachedAssets(_ assets: any AirshipCachedAssetsProtocol) {
+        cachedAssets = assets
+    }
+
     func cacheAssets(identifier: String, assets: [String]) async throws -> any AirshipCachedAssetsProtocol {
         cacheCalls.append((identifier, assets))
         if let cacheError { throw cacheError }
-        return EmptyAirshipCachedAssets()
+        return cachedAssets
     }
 
     func clearCache(identifier: String) async {

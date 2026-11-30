@@ -50,7 +50,9 @@ struct NativeVideoPlayer: UIViewRepresentable {
             return playerContainer
         }
 
-        let playbackURL = thomasEnvironment.videoCache?.cachedURL(remoteURL: videoURL) ?? videoURL
+        let playbackURL = thomasEnvironment.videoCache?.cachedURL(remoteURL: videoURL)
+            ?? thomasEnvironment.imageLoader.cachedVideoURL(remoteURL: videoURL)
+            ?? videoURL
         let playerItem = AVPlayerItem(url: playbackURL)
         let playerInstance = AVPlayer(playerItem: playerItem)
 

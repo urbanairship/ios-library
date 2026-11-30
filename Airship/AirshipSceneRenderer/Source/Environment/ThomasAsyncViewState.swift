@@ -196,6 +196,15 @@ final class ThomasAsyncViewState: ObservableObject {
         }
     }
 
+    private func videoURLStrings(from layout: ThomasViewInfo) -> [String] {
+        layout.urlInfos.compactMap { info in
+            if case .video(let url, _, let prefetch) = info, prefetch {
+                return url
+            }
+            return nil
+        }
+    }
+
     /// Publishes `response` only after any required image prefetch completes. The image loader owns
     /// the prefetched assets and releases them on dismiss.
     private func commitResolvedLayout(_ content: ThomasAsyncViewContent) async throws {
@@ -207,6 +216,13 @@ final class ThomasAsyncViewState: ObservableObject {
         } catch {
             resolvedLayoutAwaitingPrefetch = content
             throw PrefetchError(underlying: error)
+        }
+
+        // Video prefetch is best effort, an uncached video streams once displayed
+        let videoURLs = videoURLStrings(from: content.view)
+        if !videoURLs.isEmpty {
+            await imageLoader?.prefetchVideos(urls: videoURLs)
+            try Task.checkCancellation()
         }
 
         resolvedLayoutAwaitingPrefetch = nil

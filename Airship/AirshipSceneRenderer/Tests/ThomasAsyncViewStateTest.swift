@@ -45,6 +45,7 @@ private final class TestAsyncViewResolver: AsyncViewResolver {
 @MainActor
 private final class StubThomasImageLoader: ThomasImageLoader {
     private(set) var prefetchInvocations: [[String]] = []
+    private(set) var videoPrefetchInvocations: [[String]] = []
     private let prefetchError: (any Error)?
     private var prefetchFailuresRemaining: Int
 
@@ -67,6 +68,10 @@ private final class StubThomasImageLoader: ThomasImageLoader {
         if let prefetchError {
             throw prefetchError
         }
+    }
+
+    func prefetchVideos(urls: [String]) async {
+        videoPrefetchInvocations.append(urls)
     }
 
     func releaseAll() {}
@@ -429,6 +434,33 @@ struct ThomasAsyncViewStateTest {
 
         #expect(state.response != nil)
         #expect(imageLoader.prefetchInvocations.isEmpty)
+    }
+
+    @Test(arguments: [true, false])
+    func resolvePrefetchesVideoOnlyWhenItOptsIn(prefetch: Bool) async throws {
+        let json = """
+        {
+          "media_fit": "center_inside",
+          "media_type": "video",
+          "type": "media",
+          "url": "https://cdn.example.com/async-video.mp4",
+          "prefetch": \(prefetch)
+        }
+        """
+        let testResolver = resolver([.success(Data(json.utf8))])
+        let imageLoader = StubThomasImageLoader()
+        let state = ThomasAsyncViewState(
+            properties: try makeProperties(),
+            resolver: testResolver,
+            imageLoader: imageLoader,
+            taskSleeper: RecordingTaskSleeper()
+        )
+
+        try await state.resolve()
+
+        #expect(state.response != nil)
+        #expect(imageLoader.prefetchInvocations.isEmpty)
+        #expect(imageLoader.videoPrefetchInvocations == (prefetch ? [["https://cdn.example.com/async-video.mp4"]] : []))
     }
 
     @Test

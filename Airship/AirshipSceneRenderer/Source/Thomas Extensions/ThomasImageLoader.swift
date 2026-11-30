@@ -1,6 +1,6 @@
 /* Copyright Airship and Contributors */
 
-import Foundation
+public import Foundation
 @_spi(AirshipInternal) public import AirshipBasement
 
 /// Loads and prefetches images for a Thomas layout. Host-provided so the renderer doesn't reach
@@ -21,4 +21,22 @@ public protocol ThomasImageLoader: Sendable {
     /// Releases every asset the loader has prefetched. Called by the environment on dismiss.
     @MainActor
     func releaseAll()
+
+    /// Downloads `video` files ahead of display. Best effort: a video that fails to download
+    /// streams instead. Released with everything else in `releaseAll()`.
+    @MainActor
+    func prefetchVideos(urls: [String]) async
+
+    /// Returns a file URL AVFoundation can play for a video `prefetchVideos` downloaded, or `nil`.
+    @MainActor
+    func cachedVideoURL(remoteURL: URL) -> URL?
+}
+
+@_spi(AirshipInternal)
+extension ThomasImageLoader {
+    @MainActor
+    public func prefetchVideos(urls: [String]) async {}
+
+    @MainActor
+    public func cachedVideoURL(remoteURL: URL) -> URL? { nil }
 }

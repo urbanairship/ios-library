@@ -412,32 +412,3 @@ extension ThomasDisplayListener.DisplayResult {
         }
     }
 }
-
-/// Serves `video` media from the files the preparer downloaded into the message's asset cache.
-struct CachedAssetsVideoCache: ThomasVideoCache {
-    let assets: any AirshipCachedAssetsProtocol
-
-    func cachedURL(remoteURL: URL) -> URL? {
-        guard
-            assets.isCached(remoteURL: remoteURL),
-            let cachedURL = assets.cachedURL(remoteURL: remoteURL)
-        else {
-            return nil
-        }
-
-        // Cached files are named by a hash with no extension, and AVFoundation won't open a file
-        // it can't identify by extension. Link to it under the remote URL's extension, next to the
-        // cached file so it's cleared with the rest of the message's assets.
-        let fileExtension = remoteURL.pathExtension.isEmpty ? "mp4" : remoteURL.pathExtension
-        let playableURL = cachedURL.appendingPathExtension(fileExtension)
-        if !FileManager.default.fileExists(atPath: playableURL.path) {
-            do {
-                try FileManager.default.createSymbolicLink(at: playableURL, withDestinationURL: cachedURL)
-            } catch {
-                AirshipLogger.debug("Unable to link cached video \(remoteURL), streaming instead: \(error)")
-                return nil
-            }
-        }
-        return playableURL
-    }
-}
