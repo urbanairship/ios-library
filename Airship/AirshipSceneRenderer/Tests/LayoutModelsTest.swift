@@ -532,6 +532,65 @@ struct LayoutModelsTest {
         #expect(shown.acceptsTouches == true)
     }
 
+    @Test
+    func viewShadowAndShadowOverrideDecode() throws {
+        let json = """
+            {
+                "type": "container",
+                "items": [],
+                "shadow": {
+                    "selectors": [
+                        {
+                            "platform": "android",
+                            "shadow": {
+                                "box_shadow": { "color": { "default": { "hex": "#FF0000", "alpha": 1 } }, "radius": 4, "blur_radius": 0 }
+                            }
+                        },
+                        {
+                            "shadow": {
+                                "box_shadow": { "color": { "default": { "hex": "#000000", "alpha": 0.5 } }, "radius": 2, "blur_radius": 8, "offset_y": 4 }
+                            }
+                        }
+                    ]
+                },
+                "view_overrides": {
+                    "shadow": [
+                        {
+                            "when_state_matches": { "scope": ["pressed"], "value": { "equals": true } },
+                            "value": {
+                                "selectors": [
+                                    { "shadow": { "box_shadow": { "color": { "default": { "hex": "#00FF00", "alpha": 1 } }, "radius": 0, "blur_radius": 16 } } }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            }
+            """
+
+        let view = try JSONDecoder().decode(ThomasViewInfo.self, from: json.data(using: .utf8)!)
+        guard case .container(let container) = view else {
+            Issue.record("Expected a container")
+            return
+        }
+
+        let selectors = try #require(container.commonProperties.shadow?.selectors)
+        #expect(selectors.count == 2)
+        #expect(selectors[0].platform == .android)
+        #expect(selectors[1].platform == nil)
+        #expect(selectors[1].shadow.boxShadow?.blurRadius == 8)
+        #expect(selectors[1].shadow.boxShadow?.offsetY == 4)
+
+        let override = try #require(container.commonOverrides?.shadow?.first)
+        #expect(override.value?.selectors?.first?.shadow.boxShadow?.blurRadius == 16)
+
+        let reencoded = try JSONDecoder().decode(
+            ThomasViewInfo.self,
+            from: try JSONEncoder().encode(view)
+        )
+        #expect(reencoded == view)
+    }
+
     private func decode(_ data: Data) throws -> AirshipLayout {
         try JSONDecoder().decode(AirshipLayout.self, from: data)
     }

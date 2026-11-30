@@ -13,6 +13,7 @@ struct BackgroundViewModifier: ViewModifier {
     var border: ThomasBorder?
     var borderOverrides: [ThomasPropertyOverride<ThomasBorder>]?
     var shadow: ThomasShadow?
+    var shadowOverrides: [ThomasPropertyOverride<ThomasShadow>]? = nil
 
     func body(content: Content) -> some View {
         let resolvedBorder = ThomasPropertyOverride<ThomasBorder>.resolveOptional(
@@ -24,6 +25,11 @@ struct BackgroundViewModifier: ViewModifier {
             state: state,
             overrides: backgroundColorOverrides,
             defaultValue: backgroundColor
+        )
+        let resolvedShadow = ThomasPropertyOverride<ThomasShadow>.resolveOptional(
+            state: state,
+            overrides: shadowOverrides,
+            defaultValue: shadow
         )
 
         let innerCornerRadii = CustomCornerRadii(innerRadiiFor: resolvedBorder)
@@ -37,7 +43,7 @@ struct BackgroundViewModifier: ViewModifier {
                 selectorEnvironment: selectorEnvironment
             )
             .applyShadow(
-                shadow,
+                resolvedShadow,
                 border: resolvedBorder,
                 selectorEnvironment: selectorEnvironment
             )
@@ -67,9 +73,10 @@ fileprivate extension View {
                 self.background(
                     ZStack {
                         borderShape
+                            .spreadingCorners(by: boxShadow.radius)
                             .fill(boxShadow.color.toColor(selectorEnvironment))
-                            .padding(.all, -boxShadow.radius/2.0)
-                            .blur(radius: boxShadow.blurRadius, opaque: false)
+                            .padding(.all, -boxShadow.radius)
+                            .blur(radius: boxShadow.gaussianRadius, opaque: false)
                             .offset(
                                 x: boxShadow.offsetX ?? 0,
                                 y: boxShadow.offsetY ?? 0
@@ -84,8 +91,8 @@ fileprivate extension View {
                     ZStack {
                         Rectangle()
                             .fill(boxShadow.color.toColor(selectorEnvironment))
-                            .padding(.all, -boxShadow.radius/2.0)
-                            .blur(radius: boxShadow.blurRadius, opaque: false)
+                            .padding(.all, -boxShadow.radius)
+                            .blur(radius: boxShadow.gaussianRadius, opaque: false)
                             .offset(
                                 x: boxShadow.offsetX ?? 0,
                                 y: boxShadow.offsetY ?? 0
@@ -161,6 +168,12 @@ fileprivate extension ThomasShadow {
             $0.platform == nil || $0.platform == .ios
         }?.shadow.boxShadow
     }
+}
+
+fileprivate extension ThomasShadow.BoxShadow {
+    /// The SwiftUI blur radius for this shadow's `blur_radius`, which follows CSS: a CSS blur
+    /// radius is twice the Gaussian's standard deviation, and SwiftUI's blur radius is that deviation.
+    var gaussianRadius: Double { blurRadius / 2.0 }
 }
 
 fileprivate extension ThomasBorder {
@@ -313,6 +326,26 @@ struct CustomRoundedRectangle: InsettableShape {
             topTrailingRadius: cornerRadii.topTrailing,
             style: .continuous
         ).path(in: insetRect)
+    }
+
+    /// Returns this shape with each rounded corner's radius grown by `amount`, as CSS grows the
+    /// corners of a spread `box-shadow`; square corners stay square. Draw it in a frame grown by
+    /// `amount` on every side.
+    ///
+    /// - Parameter amount: The spread, in points.
+    /// - Returns: The shape with grown corners.
+    func spreadingCorners(by amount: CGFloat) -> CustomRoundedRectangle {
+        func grow(_ radius: CGFloat) -> CGFloat { radius > 0 ? radius + amount : 0 }
+        return CustomRoundedRectangle(
+            cornerRadii: CustomCornerRadii(
+                topLeading: grow(cornerRadii.topLeading),
+                topTrailing: grow(cornerRadii.topTrailing),
+                bottomLeading: grow(cornerRadii.bottomLeading),
+                bottomTrailing: grow(cornerRadii.bottomTrailing)
+            ),
+            style: self.style,
+            insetAmount: self.insetAmount
+        )
     }
 
     func inset(by amount: CGFloat) -> CustomRoundedRectangle {

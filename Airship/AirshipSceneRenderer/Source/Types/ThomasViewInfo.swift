@@ -2835,16 +2835,19 @@ indirect enum ThomasViewInfo: ThomasSerializable {
     struct CommonViewOverrides: ThomasSerializable {
         var border: [ThomasPropertyOverride<ThomasBorder>]?
         var backgroundColor: [ThomasPropertyOverride<ThomasColor>]?
+        var shadow: [ThomasPropertyOverride<ThomasShadow>]?
 
         enum CodingKeys: String, CodingKey {
             case border
             case backgroundColor = "background_color"
+            case shadow
         }
     }
 
     struct CommonViewProperties: ThomasSerializable {
         var border: ThomasBorder?
         var backgroundColor: ThomasColor?
+        var shadow: ThomasShadow?
         var visibility: ThomasVisibilityInfo?
         var eventHandlers: [ThomasEventHandler]?
         var enabled: [ThomasEnableBehavior]?
@@ -2853,6 +2856,7 @@ indirect enum ThomasViewInfo: ThomasSerializable {
         enum CodingKeys: String, CodingKey {
             case border
             case backgroundColor = "background_color"
+            case shadow
             case visibility
             case eventHandlers = "event_handlers"
             case enabled
