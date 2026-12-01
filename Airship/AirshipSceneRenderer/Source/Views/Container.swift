@@ -103,7 +103,7 @@ fileprivate struct NewContainer: View {
     @ViewBuilder
     @MainActor
     private func childItem(_ index: Int, item: ThomasViewInfo.Container.Item) -> some View {
-        let consumeSafeAreaInsets = item.ignoreSafeArea != true
+        let safeAreaModes = item.resolvedSafeArea
 
         // A share of our own measurement is a floor for the item, not a length.
         //
@@ -151,7 +151,7 @@ fileprivate struct NewContainer: View {
                 item.size,
                 margin: item.margin,
                 borderStrokeWidth: item.view.borderStrokeWidth,
-                safeAreaInsetsMode: consumeSafeAreaInsets ? .consumeMargin : .ignore
+                safeAreaModes: safeAreaModes
             )
             .flooringMeasuredShare(of: item.size, on: measuredShareAxes)
 
@@ -162,9 +162,7 @@ fileprivate struct NewContainer: View {
         // Margins are inside a percentage's share. With no basis the share is never taken, so the item
         // falls back to its content and its margins belong around that content as usual.
         .margin(item.margin)
-        .airshipApplyIf(consumeSafeAreaInsets) {
-            $0.padding(self.constraints.safeAreaInsets)
-        }
+        .padding(safeAreaModes.consumed(self.constraints.safeAreaInsets))
         .frame(
             alignment: item.position.alignment
         )

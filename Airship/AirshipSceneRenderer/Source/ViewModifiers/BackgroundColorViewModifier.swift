@@ -127,10 +127,11 @@ fileprivate extension View {
                 )
             }
         } else if let borderShape = border?.borderShape {
-            self.background(backgroundColor)
+            self.background(backgroundColor, ignoresSafeAreaEdges: [])
                 .clipShape(borderShape)
         } else {
-            self.background(backgroundColor)
+            // A color background otherwise bleeds into any unsafe area its frame touches, past an item that respects it.
+            self.background(backgroundColor, ignoresSafeAreaEdges: [])
         }
     }
 

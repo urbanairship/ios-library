@@ -326,6 +326,7 @@
 		6E21C3052FEC3B9900EA3E56 /* ThomasShadow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E21C2EC2FEC3B9900EA3E56 /* ThomasShadow.swift */; };
 		6E21C3062FEC3B9900EA3E56 /* ThomasEnableBehavior.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E21C2DF2FEC3B9900EA3E56 /* ThomasEnableBehavior.swift */; };
 		6E21C3072FEC3B9900EA3E56 /* ThomasPropertyOverride.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E21C2D02FEC3B9900EA3E56 /* ThomasPropertyOverride.swift */; };
+		F24E5E44A088FFEECF97E92D /* ThomasSafeAreaInsets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FB53DCC55375D0CE8EBE8B1 /* ThomasSafeAreaInsets.swift */; };
 		6E21C3082FEC3B9900EA3E56 /* ThomasAccessibilityAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E21C2D22FEC3B9900EA3E56 /* ThomasAccessibilityAction.swift */; };
 		6E21C3092FEC3B9900EA3E56 /* ThomasButtonTapEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E21C2DB2FEC3B9900EA3E56 /* ThomasButtonTapEffect.swift */; };
 		6E21C30A2FEC3B9900EA3E56 /* ThomasSmsLocale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E21C2F82FEC3B9900EA3E56 /* ThomasSmsLocale.swift */; };
@@ -494,6 +495,7 @@
 		FE04DEECA77299ABD23663AD /* LabelMarkdownColorTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5648F0CBDE898242927900A0 /* LabelMarkdownColorTest.swift */; };
 		6E4D7A102FF3000000AB1C01 /* LabelMarkdownTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E4D7A112FF3000000AB1C01 /* LabelMarkdownTest.swift */; };
 		77FC81C9692E11D05FCA34BD /* GridLayoutRenderingTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = C19444E34611076F65DF01D9 /* GridLayoutRenderingTest.swift */; };
+		DE7396BBD3D3DB77797A8E5B /* SafeAreaInsetsRenderingTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 439FC1E86AC50D2C23898914 /* SafeAreaInsetsRenderingTest.swift */; };
 		A1B2C3D4E5F60718293A4B5C /* LinearLayoutSpacingRenderingTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5061728394A5B6C /* LinearLayoutSpacingRenderingTest.swift */; };
 		010E8751CB1B12DC0E78191B /* GridLayoutTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D311ACFFD5A3A4E1F42DA39 /* GridLayoutTest.swift */; };
 		13633478520AE9F2697E8CEC /* SeededShuffleTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3387A0584B2EBC7DFE09162E /* SeededShuffleTest.swift */; };
@@ -1169,6 +1171,7 @@
 		7A5723022FEC3C1E00EA3E56 /* StackImageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5723012FEC3C1E00EA3E56 /* StackImageView.swift */; };
 		7ACACE022ECEEC5200C031E5 /* AssetCacheImageProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ACACE012ECEEC5200C031E5 /* AssetCacheImageProvider.swift */; };
 		7F2A1B0E3D4E5F901234567C /* ThomasOrientationTrackerTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F2A1B0F3D4E5F901234567D /* ThomasOrientationTrackerTest.swift */; };
+		181540F934D4CA75DC9583C3 /* ThomasSafeAreaInsetsTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8230A88FA889C7F37229021 /* ThomasSafeAreaInsetsTest.swift */; };
 		3C78F2DE26739D4C2F7A9B80 /* BackgroundsRenderingTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 105ACE2CCB21E9BB4B2353D6 /* BackgroundsRenderingTest.swift */; };
 		32B82358611842D6DFB1BDB7 /* ThomasBackgroundGradientTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53DA107FF1AF5F56894C6E10 /* ThomasBackgroundGradientTest.swift */; };
 		F9312649A15E92D5523657A9 /* BackgroundGradientRenderingTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9143744CE7F39AF2F5A601C9 /* BackgroundGradientRenderingTest.swift */; };
@@ -1989,6 +1992,7 @@
 		6E21C2CF2FEC3B9900EA3E56 /* ThomasEmailRegistrationOptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThomasEmailRegistrationOptions.swift; sourceTree = "<group>"; };
 		BC9A98E266484F81AC68AA29 /* ThomasFormRegistrationOverrides.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThomasFormRegistrationOverrides.swift; sourceTree = "<group>"; };
 		6E21C2D02FEC3B9900EA3E56 /* ThomasPropertyOverride.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThomasPropertyOverride.swift; sourceTree = "<group>"; };
+		8FB53DCC55375D0CE8EBE8B1 /* ThomasSafeAreaInsets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThomasSafeAreaInsets.swift; sourceTree = "<group>"; };
 		6E21C2D12FEC3B9900EA3E56 /* AirshipLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirshipLayout.swift; sourceTree = "<group>"; };
 		6E21C2D22FEC3B9900EA3E56 /* ThomasAccessibilityAction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThomasAccessibilityAction.swift; sourceTree = "<group>"; };
 		6E21C2D32FEC3B9900EA3E56 /* ThomasAccessibleInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThomasAccessibleInfo.swift; sourceTree = "<group>"; };
@@ -2167,6 +2171,7 @@
 		5648F0CBDE898242927900A0 /* LabelMarkdownColorTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabelMarkdownColorTest.swift; sourceTree = "<group>"; };
 		6E4D7A112FF3000000AB1C01 /* LabelMarkdownTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabelMarkdownTest.swift; sourceTree = "<group>"; };
 		C19444E34611076F65DF01D9 /* GridLayoutRenderingTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridLayoutRenderingTest.swift; sourceTree = "<group>"; };
+		439FC1E86AC50D2C23898914 /* SafeAreaInsetsRenderingTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafeAreaInsetsRenderingTest.swift; sourceTree = "<group>"; };
 		B1C2D3E4F5061728394A5B6C /* LinearLayoutSpacingRenderingTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinearLayoutSpacingRenderingTest.swift; sourceTree = "<group>"; };
 		9D311ACFFD5A3A4E1F42DA39 /* GridLayoutTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridLayoutTest.swift; sourceTree = "<group>"; };
 		3387A0584B2EBC7DFE09162E /* SeededShuffleTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeededShuffleTest.swift; sourceTree = "<group>"; };
@@ -2844,6 +2849,7 @@
 		7A5723012FEC3C1E00EA3E56 /* StackImageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackImageView.swift; sourceTree = "<group>"; };
 		7ACACE012ECEEC5200C031E5 /* AssetCacheImageProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetCacheImageProvider.swift; sourceTree = "<group>"; };
 		7F2A1B0F3D4E5F901234567D /* ThomasOrientationTrackerTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThomasOrientationTrackerTest.swift; sourceTree = "<group>"; };
+		E8230A88FA889C7F37229021 /* ThomasSafeAreaInsetsTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThomasSafeAreaInsetsTest.swift; sourceTree = "<group>"; };
 		105ACE2CCB21E9BB4B2353D6 /* BackgroundsRenderingTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundsRenderingTest.swift; sourceTree = "<group>"; };
 		53DA107FF1AF5F56894C6E10 /* ThomasBackgroundGradientTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThomasBackgroundGradientTest.swift; sourceTree = "<group>"; };
 		9143744CE7F39AF2F5A601C9 /* BackgroundGradientRenderingTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundGradientRenderingTest.swift; sourceTree = "<group>"; };
@@ -3792,6 +3798,7 @@
 				6E21C2CF2FEC3B9900EA3E56 /* ThomasEmailRegistrationOptions.swift */,
 				BC9A98E266484F81AC68AA29 /* ThomasFormRegistrationOverrides.swift */,
 				6E21C2D02FEC3B9900EA3E56 /* ThomasPropertyOverride.swift */,
+				8FB53DCC55375D0CE8EBE8B1 /* ThomasSafeAreaInsets.swift */,
 				6E21C2D12FEC3B9900EA3E56 /* AirshipLayout.swift */,
 				6E21C2D22FEC3B9900EA3E56 /* ThomasAccessibilityAction.swift */,
 				6E21C2D32FEC3B9900EA3E56 /* ThomasAccessibleInfo.swift */,
@@ -5140,6 +5147,7 @@
 				6E21C46F2FEC586A00EA3E56 /* PagerControllerTest.swift */,
 				6E21C4702FEC586A00EA3E56 /* PagerStateLastPageTest.swift */,
 				7F2A1B0F3D4E5F901234567D /* ThomasOrientationTrackerTest.swift */,
+				E8230A88FA889C7F37229021 /* ThomasSafeAreaInsetsTest.swift */,
 				105ACE2CCB21E9BB4B2353D6 /* BackgroundsRenderingTest.swift */,
 				53DA107FF1AF5F56894C6E10 /* ThomasBackgroundGradientTest.swift */,
 				9143744CE7F39AF2F5A601C9 /* BackgroundGradientRenderingTest.swift */,
@@ -5153,6 +5161,7 @@
 				5648F0CBDE898242927900A0 /* LabelMarkdownColorTest.swift */,
 				6E4D7A112FF3000000AB1C01 /* LabelMarkdownTest.swift */,
 				C19444E34611076F65DF01D9 /* GridLayoutRenderingTest.swift */,
+				439FC1E86AC50D2C23898914 /* SafeAreaInsetsRenderingTest.swift */,
 				B1C2D3E4F5061728394A5B6C /* LinearLayoutSpacingRenderingTest.swift */,
 				9D311ACFFD5A3A4E1F42DA39 /* GridLayoutTest.swift */,
 				3387A0584B2EBC7DFE09162E /* SeededShuffleTest.swift */,
@@ -7575,6 +7584,7 @@
 				6E21C3382FEC3BD600EA3E56 /* AirshipEmbeddedInfo.swift in Sources */,
 				6E21C3392FEC3BD600EA3E56 /* EmbeddedView.swift in Sources */,
 				6E21C3072FEC3B9900EA3E56 /* ThomasPropertyOverride.swift in Sources */,
+				F24E5E44A088FFEECF97E92D /* ThomasSafeAreaInsets.swift in Sources */,
 				6E21C3082FEC3B9900EA3E56 /* ThomasAccessibilityAction.swift in Sources */,
 				6E21C3092FEC3B9900EA3E56 /* ThomasButtonTapEffect.swift in Sources */,
 				6EAFC2812FF2F451005FA58D /* ThomasAudienceEditor.swift in Sources */,
@@ -7797,6 +7807,7 @@
 				6E21C4752FEC586A00EA3E56 /* LayoutModelsTest.swift in Sources */,
 				6E21C4762FEC586A00EA3E56 /* ThomasAsyncViewStateTest.swift in Sources */,
 				7F2A1B0E3D4E5F901234567C /* ThomasOrientationTrackerTest.swift in Sources */,
+				181540F934D4CA75DC9583C3 /* ThomasSafeAreaInsetsTest.swift in Sources */,
 				3C78F2DE26739D4C2F7A9B80 /* BackgroundsRenderingTest.swift in Sources */,
 				32B82358611842D6DFB1BDB7 /* ThomasBackgroundGradientTest.swift in Sources */,
 				F9312649A15E92D5523657A9 /* BackgroundGradientRenderingTest.swift in Sources */,
@@ -7822,6 +7833,7 @@
 				FE04DEECA77299ABD23663AD /* LabelMarkdownColorTest.swift in Sources */,
 				6E4D7A102FF3000000AB1C01 /* LabelMarkdownTest.swift in Sources */,
 				77FC81C9692E11D05FCA34BD /* GridLayoutRenderingTest.swift in Sources */,
+				DE7396BBD3D3DB77797A8E5B /* SafeAreaInsetsRenderingTest.swift in Sources */,
 				A1B2C3D4E5F60718293A4B5C /* LinearLayoutSpacingRenderingTest.swift in Sources */,
 				010E8751CB1B12DC0E78191B /* GridLayoutTest.swift in Sources */,
 				13633478520AE9F2697E8CEC /* SeededShuffleTest.swift in Sources */,

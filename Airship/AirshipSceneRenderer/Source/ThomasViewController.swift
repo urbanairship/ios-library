@@ -77,6 +77,10 @@ final class ThomasBannerViewController: ThomasViewController<BannerView> {
     private var centerYConstraint: NSLayoutConstraint?
     private var topConstraint: NSLayoutConstraint?
     private var bottomConstraint: NSLayoutConstraint?
+    private var keyboardConstraint: NSLayoutConstraint?
+    /// How far the software keyboard reaches up from the window's bottom edge.
+    private var keyboardOverlap: CGFloat = 0
+    private var keyboardObserver: (any NSObjectProtocol)?
     private var heightConstraint: NSLayoutConstraint?
     private var widthConstraint: NSLayoutConstraint?
 
@@ -107,6 +111,20 @@ final class ThomasBannerViewController: ThomasViewController<BannerView> {
             }
         }
 
+#if !os(tvOS)
+        keyboardObserver = NotificationCenter.default.addObserver(
+            forName: UIResponder.keyboardWillChangeFrameNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let frame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+            let duration = notification.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double
+            MainActor.assumeIsolated {
+                self?.keyboardFrameWillChange(to: frame, duration: duration ?? 0)
+            }
+        }
+#endif
+
         subscription = thomasBannerConstraints.$contentPlacement.sink { [weak self] contentPlacement in
             if let contentPlacement {
                 self?.handleBannerConstraints(contentPlacement: contentPlacement)
@@ -116,12 +134,25 @@ final class ThomasBannerViewController: ThomasViewController<BannerView> {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        self.thomasBannerConstraints.updateWindowSize(self.view.window?.frame.size)
+        self.thomasBannerConstraints.updateWindowSize(
+            self.view.window?.frame.size,
+            safeAreaSize: self.view.window?.safeAreaLayoutGuide.layoutFrame.size,
+            safeAreaInsets: self.view.window.map { window in
+                EdgeInsets(
+                    top: window.safeAreaInsets.top,
+                    leading: window.safeAreaInsets.left,
+                    bottom: window.safeAreaInsets.bottom,
+                    trailing: window.safeAreaInsets.right
+                )
+            }
+        )
 
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         subscription?.cancel()
+        keyboardObserver.map(NotificationCenter.default.removeObserver)
+        keyboardObserver = nil
         super.viewWillDisappear(animated)
     }
 
@@ -138,6 +169,47 @@ final class ThomasBannerViewController: ThomasViewController<BannerView> {
                 equalToConstant: thomasBannerConstraints.windowSize.width
             )
         }
+    }
+
+    private var avoidsKeyboard: Bool {
+#if os(tvOS)
+        false
+#else
+        rootView.presentation.ios?.keyboardAvoidance != .overTheTop
+#endif
+    }
+
+    /// Re-anchors a bottom banner above the keyboard's new frame, given in screen coordinates.
+    ///
+    /// - Parameters:
+    ///   - frame: The keyboard's end frame, or nil when the notification carries none.
+    ///   - duration: The keyboard's animation duration, in seconds.
+    private func keyboardFrameWillChange(to frame: CGRect?, duration: Double) {
+        guard let window = self.view.window else { return }
+        let overlap = frame.map { keyboardIntrusion(of: $0, in: window) } ?? 0
+        guard overlap != keyboardOverlap else { return }
+        keyboardOverlap = overlap
+        guard let contentPlacement = thomasBannerConstraints.contentPlacement else { return }
+        UIView.animate(withDuration: duration) {
+            self.handleBannerConstraints(contentPlacement: contentPlacement)
+            window.layoutIfNeeded()
+        }
+    }
+
+    /// How far a keyboard frame given in screen coordinates reaches up from the window's bottom edge.
+    ///
+    /// - Parameters:
+    ///   - keyboard: The keyboard's end frame, in screen coordinates.
+    ///   - window: The window the banner is shown in.
+    /// - Returns: The overlap in points, `0` when the keyboard doesn't intersect the window.
+    private func keyboardIntrusion(of keyboard: CGRect, in window: UIWindow) -> CGFloat {
+#if os(visionOS)
+        // visionOS windows have no screen to convert from, and no keyboard docked to them.
+        return 0
+#else
+        let inWindow = window.convert(keyboard, from: window.screen.coordinateSpace)
+        return inWindow.intersects(window.bounds) ? max(0, window.bounds.maxY - inWindow.minY) : 0
+#endif
     }
 
     private func handleBannerConstraints(contentPlacement: ContentPlacement) {
@@ -157,19 +229,23 @@ final class ThomasBannerViewController: ThomasViewController<BannerView> {
         self.centerYConstraint?.isActive = false
         self.topConstraint?.isActive = false
         self.bottomConstraint?.isActive = false
+        self.keyboardConstraint?.isActive = false
 
         let edgeInsets = contentPlacement.additionalEdgeInsets
 
-        // Edge-anchored axes attach to window edges when ignoring safe area,
-        // otherwise to the safe area layout guide. Centered axes always anchor
-        // to the window center regardless of ignore_safe_area. Margins shift
-        // the anchor in all cases.
-        let ignoreSafeArea = contentPlacement.ignoreSafeArea
+        // An anchored edge attaches to the window edge when the region is the window and the edge doesn't
+        // respect the safe area, else to the safe area guide; a centred axis that doesn't fill reaches neither edge, so it centres in the window.
+        let safeArea = contentPlacement.safeArea
+        let inWindow = safeArea.region == .window
 
-        switch contentPlacement.position.horizontal {
+        // A filled axis reaches both edges: anchored at its start, its length already leaves out the far edge it keeps clear of.
+        let horizontal: ThomasPosition.Horizontal = safeArea.fillsWidth ? .start : contentPlacement.position.horizontal
+        let vertical: ThomasPosition.Vertical = safeArea.fillsHeight ? .top : contentPlacement.position.vertical
+
+        switch horizontal {
         case .start:
             self.leadingConstraint = self.view.leadingAnchor.constraint(
-                equalTo: ignoreSafeArea
+                equalTo: inWindow && safeArea.modes.leading != .respect
                     ? window.leadingAnchor
                     : window.safeAreaLayoutGuide.leadingAnchor,
                 constant: edgeInsets.leading
@@ -178,7 +254,7 @@ final class ThomasBannerViewController: ThomasViewController<BannerView> {
 
         case .end:
             self.trailingConstraint = self.view.trailingAnchor.constraint(
-                equalTo: ignoreSafeArea
+                equalTo: inWindow && safeArea.modes.trailing != .respect
                     ? window.trailingAnchor
                     : window.safeAreaLayoutGuide.trailingAnchor,
                 constant: -edgeInsets.trailing
@@ -196,10 +272,10 @@ final class ThomasBannerViewController: ThomasViewController<BannerView> {
             self.centerXConstraint?.isActive = true
         }
 
-        switch contentPlacement.position.vertical {
+        switch vertical {
         case .top:
             self.topConstraint = self.view.topAnchor.constraint(
-                equalTo: ignoreSafeArea
+                equalTo: inWindow && safeArea.modes.top != .respect
                     ? window.topAnchor
                     : window.safeAreaLayoutGuide.topAnchor,
                 constant: edgeInsets.top
@@ -207,13 +283,23 @@ final class ThomasBannerViewController: ThomasViewController<BannerView> {
             self.topConstraint?.isActive = true
 
         case .bottom:
-            self.bottomConstraint = self.view.bottomAnchor.constraint(
-                equalTo: ignoreSafeArea
+            let bottomConstraint = self.view.bottomAnchor.constraint(
+                equalTo: inWindow && safeArea.modes.bottom != .respect
                     ? window.bottomAnchor
                     : window.safeAreaLayoutGuide.bottomAnchor,
                 constant: -edgeInsets.bottom
             )
-            self.bottomConstraint?.isActive = true
+            if avoidsKeyboard {
+                // The window's safe area leaves out the keyboard, so the anchor above gives way to this one while the keyboard is up.
+                bottomConstraint.priority = .defaultHigh
+                self.keyboardConstraint = self.view.bottomAnchor.constraint(
+                    lessThanOrEqualTo: window.bottomAnchor,
+                    constant: -(keyboardOverlap + edgeInsets.bottom)
+                )
+                self.keyboardConstraint?.isActive = true
+            }
+            bottomConstraint.isActive = true
+            self.bottomConstraint = bottomConstraint
 
         case .center:
             // Shift vertical constraint by top/bottom margins
@@ -423,9 +509,19 @@ final class ThomasBannerConstraints: ObservableObject {
     @Published
     private(set) var windowSize: CGSize
 
+    /// The window's safe area size, which a banner sized relative to the safe area takes its percentages of.
+    @Published
+    private(set) var safeAreaSize: CGSize
+
+    /// The window's safe area insets, in left-to-right terms.
+    @Published
+    private(set) var windowSafeAreaInsets: EdgeInsets = EdgeInsets()
+
     init(windowSize: CGSize) {
         self.windowSize = windowSize
+        self.safeAreaSize = windowSize
     }
+
     func updateContentSize(
         _ size: CGSize,
         constraints: ViewConstraints,
@@ -455,7 +551,7 @@ final class ThomasBannerConstraints: ObservableObject {
             additionalEdgeInsets: additionalEdgeInsets,
             width: width,
             height: height,
-            ignoreSafeArea: placement.ignoreSafeArea == true
+            safeArea: placement.safeArea
         )
 
         if self.contentPlacement != contentPlacement {
@@ -463,9 +559,15 @@ final class ThomasBannerConstraints: ObservableObject {
         }
     }
 
-    func updateWindowSize(_ size: CGSize?) {
+    func updateWindowSize(_ size: CGSize?, safeAreaSize: CGSize? = nil, safeAreaInsets: EdgeInsets? = nil) {
+        if self.windowSafeAreaInsets != safeAreaInsets, let safeAreaInsets {
+            self.windowSafeAreaInsets = safeAreaInsets
+        }
         if self.windowSize != size, let size {
             self.windowSize = size
+        }
+        if self.safeAreaSize != safeAreaSize, let safeAreaSize {
+            self.safeAreaSize = safeAreaSize
         }
     }
 }
@@ -475,6 +577,6 @@ fileprivate struct ContentPlacement: Sendable, Equatable {
     fileprivate let additionalEdgeInsets: EdgeInsets
     fileprivate let width: Double
     fileprivate let height: Double
-    fileprivate let ignoreSafeArea: Bool
+    fileprivate let safeArea: ThomasPlacementSafeArea
 }
 

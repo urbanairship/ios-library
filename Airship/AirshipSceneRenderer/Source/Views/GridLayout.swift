@@ -300,7 +300,7 @@ private struct GridLayoutContent: View {
             size,
             margin: edge.margin,
             borderStrokeWidth: edge.view.borderStrokeWidth,
-            safeAreaInsetsMode: .consume
+            safeAreaModes: .ignoreAll
         )
     }
 
@@ -343,7 +343,7 @@ private struct GridLayoutContent: View {
                 size,
                 margin: item.margin,
                 borderStrokeWidth: item.view.borderStrokeWidth,
-                safeAreaInsetsMode: .consume
+                safeAreaModes: .ignoreAll
             )
             child.fillsProposedHeight = true
             rowShare = share
@@ -372,7 +372,7 @@ private struct GridLayoutContent: View {
                     size,
                     margin: item.margin,
                     borderStrokeWidth: item.view.borderStrokeWidth,
-                    safeAreaInsetsMode: .consume
+                    safeAreaModes: .ignoreAll
                 )
                 .flooringMeasuredShare(of: size, on: measuredRowHeight == nil ? [] : .vertical)
 

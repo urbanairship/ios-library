@@ -227,7 +227,7 @@ struct LinearLayout: View {
             item.size,
             margin: item.margin,
             borderStrokeWidth: item.view.borderStrokeWidth,
-            safeAreaInsetsMode: .consume
+            safeAreaModes: .ignoreAll
         )
         // Floors rather than fixes the cross-axis share, so a box can grow past our first measurement;
         // left alone on the stack axis, where percent items sum and growing one would grow the stack.

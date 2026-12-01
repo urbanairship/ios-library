@@ -238,6 +238,7 @@ indirect enum ThomasViewInfo: ThomasSerializable {
             var size: ThomasSize
             var view: ThomasViewInfo
             var ignoreSafeArea: Bool?
+            var safeAreaInsets: ThomasSafeAreaInsets?
 
             private enum CodingKeys: String, CodingKey {
                 case position
@@ -245,6 +246,12 @@ indirect enum ThomasViewInfo: ThomasSerializable {
                 case size
                 case view
                 case ignoreSafeArea = "ignore_safe_area"
+                case safeAreaInsets = "safe_area_insets"
+            }
+
+            /// Each edge's safe area mode.
+            var resolvedSafeArea: ThomasSafeAreaInsets.Resolved {
+                ThomasSafeAreaInsets.resolve(ignoreSafeArea: ignoreSafeArea, insets: safeAreaInsets)
             }
         }
     }

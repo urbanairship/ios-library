@@ -5,7 +5,6 @@ import SwiftUI
 
 struct ModalView: View {
 
-    @Environment(\.colorScheme) var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let presentation: ThomasPresentationInfo.Modal
@@ -19,6 +18,7 @@ struct ModalView: View {
     let onDismiss: () -> Void
 
     @State private var contentSize: CGSize? = nil
+    @State private var unclampedContent: UnclampedContent? = nil
     @State private var isShowing: Bool = false
     @State private var isDismissing: Bool = false
     
@@ -118,10 +118,8 @@ struct ModalView: View {
         placement: ThomasPresentationInfo.Modal.Placement,
         metrics: GeometryProxy
     ) -> some View {
-        let ignoreSafeArea = placement.ignoreSafeArea == true
-        let safeAreaInsets =
-            ignoreSafeArea
-            ? metrics.safeAreaInsets : ViewConstraints.emptyEdgeSet
+        let safeArea = placement.safeArea
+        let insets = metrics.safeAreaInsets
 
         let alignment = Alignment(
             horizontal: placement.position?.horizontal.alignment ?? .center,
@@ -130,7 +128,8 @@ struct ModalView: View {
 
         let windowConstraints = ViewConstraints(
             size: metrics.size,
-            safeAreaInsets: safeAreaInsets
+            extendedBy: safeArea.regionExtension(insets),
+            safeAreaInsets: safeArea.handedDown(insets)
         )
 
         // The placement's border is drawn inside the size the author declared, so the content is
@@ -139,12 +138,30 @@ struct ModalView: View {
         let strokeWidth = placement.border?.strokeWidth ?? 0
         let placementStroke = CGFloat(strokeWidth * 2)
 
-        let contentConstraints = windowConstraints.contentConstraints(
+        let regionSize = CGSize(width: windowConstraints.width ?? 0, height: windowConstraints.height ?? 0)
+        let unclampedContentSize = unclampedContent.flatMap {
+            $0.placement == placement && $0.region == regionSize ? $0.size : nil
+        }
+
+        // An auto axis keeps clear by margin so its ceiling drops; a declared length is shortened instead,
+        // since a larger margin would also shrink what its percentage resolves against.
+        let clearance = Self.respectedEdgeClearance(
+            placement: placement,
+            safeArea: safeArea,
+            windowConstraints: windowConstraints,
+            insets: insets,
+            unclampedContentSize: unclampedContentSize
+        )
+        let autoAxes = placement.size.autoAxes
+        let measuresHorizontally = autoAxes.contains(.horizontal) && clearance.leading + clearance.trailing == 0
+        let measuresVertically = autoAxes.contains(.vertical) && clearance.top + clearance.bottom == 0
+        var contentConstraints = windowConstraints.contentConstraints(
             placement.size,
             contentSize: self.contentSize,
-            margin: placement.margin,
+            margin: placement.margin.adding(clearance.on(autoAxes)),
             borderStrokeWidth: strokeWidth
         )
+        .shortened(by: clearance.on(autoAxes.complement))
 
         // Min_height / min_width floor, in points. Kept as a frame below, after the content, so the
         // modal still stands at its floor if it is ever handed a layout whose root declines to.
@@ -160,12 +177,31 @@ struct ModalView: View {
         let parentHeight = windowConstraints.height?.subtract(
             placement.margin?.verticalMargins ?? 0
         )
+        // Capped by the room a respected edge leaves, so the floor can't push the frame back into the inset.
+        let roomWidth = parentWidth.map { max(0, $0 - clearance.leading - clearance.trailing - placementStroke) }
+        let roomHeight = parentHeight.map { max(0, $0 - clearance.top - clearance.bottom - placementStroke) }
         let minWidthFloor = placement.size.minWidth?.calculateSize(parentWidth)
             .map { max(0, $0 - placementStroke) }
+            .map { clearance.leading + clearance.trailing > 0 ? min($0, roomWidth ?? $0) : $0 }
         let minHeightFloor = placement.size.minHeight?.calculateSize(parentHeight)
             .map { max(0, $0 - placementStroke) }
+            .map { clearance.top + clearance.bottom > 0 ? min($0, roomHeight ?? $0) : $0 }
 
-        let safeAreasToIgnore: SafeAreaRegions = if ignoreSafeArea {
+        // A respected edge's inset is carried as margin, which a percentage minimum would otherwise lose from its share of the region.
+        if clearance.leading + clearance.trailing > 0, contentConstraints.width == nil, let minWidthFloor {
+            contentConstraints.minWidth = minWidthFloor
+        }
+        if clearance.top + clearance.bottom > 0, contentConstraints.height == nil, let minHeightFloor {
+            contentConstraints.minHeight = minHeightFloor
+        }
+
+        let windowRegion: CGSize? = if safeArea.region == .window, let width = windowConstraints.width, let height = windowConstraints.height {
+            CGSize(width: width, height: height)
+        } else {
+            nil
+        }
+
+        let safeAreasToIgnore: SafeAreaRegions = if safeArea.region == .window {
             [.container, .keyboard]
         } else {
             []
@@ -188,6 +224,15 @@ struct ModalView: View {
                         // the last real measurement stands.
                         guard measured.width > 0, measured.height > 0 else { return }
                         self.contentSize = measured
+
+                        // Only an axis laid out without clearance measures the content's own length; a clamped one measures the clamp.
+                        var unclamped = unclampedContentSize ?? measured
+                        if measuresHorizontally { unclamped.width = measured.width }
+                        if measuresVertically { unclamped.height = measured.height }
+                        let content = UnclampedContent(placement: placement, region: regionSize, size: unclamped)
+                        if self.unclampedContent != content {
+                            self.unclampedContent = content
+                        }
                     }
                     return Color.clear
                 }
@@ -205,80 +250,208 @@ struct ModalView: View {
                 shadow: placement.shadow
             )
             .margin(placement.margin)
+            .padding(clearance)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+        // The window region is exactly the window: sized from the proposal, a flexible min-size frame inside grows it past the window edge.
+        .frame(width: windowRegion?.width, height: windowRegion?.height, alignment: alignment)
         .ignoresSafeArea(safeAreasToIgnore)
         .opacity(self.contentSize == nil ? 0 : 1)
         .animation(nil, value: self.contentSize)
         .accessibilityElement(children: .contain)
     }
 
-    @ViewBuilder
+    /// Returns how far each side of the placement's frame moves in from its region to stay out of the respected insets.
+    ///
+    /// The frame is first laid out in the region as if there were no insets, then each side that crosses a
+    /// respected inset moves in to it. A declared length is known without measuring. An `auto` length is the
+    /// content's unclamped length, held between the minimum and the ceiling; until that is measured the axis
+    /// is left unclamped. On a clamped `auto` axis the result also carries the frame's distance from the region
+    /// edges, so the content's ceiling is the clamped frame: a centred 300pt frame in a 400pt region under a
+    /// 60pt top inset is 60 on top and 50 on the bottom, not 10 and 0.
+    ///
+    /// - Parameters:
+    ///   - placement: The placement.
+    ///   - safeArea: The placement's region and edge modes.
+    ///   - windowConstraints: The region's constraints.
+    ///   - insets: The window's safe area insets.
+    ///   - unclampedContentSize: The content's size measured on axes laid out without clearance, if known.
+    /// - Returns: The amount each side moves in.
+    private static func respectedEdgeClearance(
+        placement: ThomasPresentationInfo.Modal.Placement,
+        safeArea: ThomasPlacementSafeArea,
+        windowConstraints: ViewConstraints,
+        insets: EdgeInsets,
+        unclampedContentSize: CGSize?
+    ) -> EdgeInsets {
+        guard safeArea.region == .window,
+              let windowWidth = windowConstraints.width,
+              let windowHeight = windowConstraints.height
+        else {
+            return EdgeInsets()
+        }
+
+        let strokeWidth = placement.border?.strokeWidth ?? 0
+        let stroke = CGFloat(strokeWidth * 2)
+        let declared = windowConstraints.contentConstraints(
+            placement.size,
+            contentSize: nil,
+            margin: placement.margin,
+            borderStrokeWidth: strokeWidth
+        )
+
+        func footprint(
+            _ length: CGFloat?,
+            content: CGFloat?,
+            min: ThomasSizeConstraint?,
+            max: ThomasSizeConstraint?,
+            window: CGFloat,
+            margins: CGFloat
+        ) -> CGFloat? {
+            if let length { return length + stroke }
+            guard let content else { return nil }
+            let room = window - margins
+            let declaredMax = max.flatMap { $0.isPercent ? $0.calculateSize(window).map { Swift.min($0, window) - margins } : $0.calculateSize(window) }
+            let ceiling = declaredMax.map { Swift.min($0, room) } ?? room
+            let floor = min?.calculateSize(room) ?? 0
+            return Swift.min(ceiling, Swift.max(floor, content + stroke))
+        }
+
+        let horizontalMargins = placement.margin?.horizontalMargins ?? 0
+        let verticalMargins = placement.margin?.verticalMargins ?? 0
+        let width = footprint(
+            declared.width,
+            content: unclampedContentSize?.width,
+            min: placement.size.minWidth,
+            max: placement.size.maxWidth,
+            window: windowWidth,
+            margins: horizontalMargins
+        )
+        let height = footprint(
+            declared.height,
+            content: unclampedContentSize?.height,
+            min: placement.size.minHeight,
+            max: placement.size.maxHeight,
+            window: windowHeight,
+            margins: verticalMargins
+        )
+
+        let horizontal = ThomasPlacementSafeArea.Anchor(placement.position?.horizontal)
+        let vertical = ThomasPlacementSafeArea.Anchor(placement.position?.vertical)
+        var clearance = safeArea.intrusion(
+            frame: CGSize(width: width ?? 0, height: height ?? 0),
+            window: CGSize(width: windowWidth, height: windowHeight),
+            insets: insets,
+            horizontal: horizontal,
+            vertical: vertical
+        )
+
+        if declared.width == nil, let width, clearance.leading + clearance.trailing > 0 {
+            let slack = Self.slack(max(0, windowWidth - horizontalMargins - width), anchor: horizontal)
+            clearance.leading += slack.start
+            clearance.trailing += slack.end
+        }
+        if declared.height == nil, let height, clearance.top + clearance.bottom > 0 {
+            let slack = Self.slack(max(0, windowHeight - verticalMargins - height), anchor: vertical)
+            clearance.top += slack.start
+            clearance.bottom += slack.end
+        }
+        return clearance
+    }
+
+    /// Returns how `slack` splits before and after a frame placed at `anchor`.
+    ///
+    /// - Parameters:
+    ///   - slack: The region's length less the frame's.
+    ///   - anchor: Where the frame sits on the axis.
+    /// - Returns: The space before and after the frame.
+    private static func slack(_ slack: CGFloat, anchor: ThomasPlacementSafeArea.Anchor) -> (start: CGFloat, end: CGFloat) {
+        switch anchor {
+        case .start: (0, slack)
+        case .center: (slack / 2, slack / 2)
+        case .end: (slack, 0)
+        }
+    }
+
     private func modalBackground(
         _ placement: ThomasPresentationInfo.Modal.Placement,
         environment: ThomasSelectorEnvironment
     ) -> some View {
-        GeometryReader { reader in
-            VStack(spacing: 0) {
-                if placement.isFullscreen, placement.ignoreSafeArea != true {
-                    statusBarShimColor()
-                        .frame(height: reader.safeAreaInsets.top)
-                }
-
-                Rectangle()
-                    .foreground(placement.shade, selectorEnvironment: environment, fallbackColor: .airshipTappableClear)
-                    .ignoresSafeArea(.all)
-                    .airshipApplyIf(self.presentation.dismissOnTouchOutside == true) {
-                        view in
-                        // Add tap gesture outside of view to dismiss
-                        view.addTapGesture {
-                            self.thomasEnvironment.dismiss()
-                        }
-                    }
-
-                if placement.isFullscreen, placement.ignoreSafeArea != true {
-                    statusBarShimColor()
-                        .frame(height: reader.safeAreaInsets.bottom)
+        Rectangle()
+            .foreground(placement.shade, selectorEnvironment: environment, fallbackColor: .airshipTappableClear)
+            .ignoresSafeArea(.all)
+            .airshipApplyIf(self.presentation.dismissOnTouchOutside == true) { view in
+                view.addTapGesture {
+                    self.thomasEnvironment.dismiss()
                 }
             }
-            .ignoresSafeArea(.all)
-        }
-    }
-
-    private func statusBarShimColor() -> Color {
-        #if os(tvOS) || os(watchOS) || os(macOS)
-        return Color.clear
-        #else
-        let statusBarStyle = thomasEnvironment.windowScene.statusBarStyle ?? .default
-        switch statusBarStyle {
-        case .darkContent:
-            return Color.white
-        case .lightContent:
-            return Color.black
-        case .default:
-            return self.colorScheme == .dark ? Color.black : Color.white
-        }
-        #endif
     }
 }
 
+/// The content's size on each `auto` axis laid out without clearance, and the layout it was measured in.
+private struct UnclampedContent: Equatable {
+    let placement: ThomasPresentationInfo.Modal.Placement
+    let region: CGSize
+    let size: CGSize
+}
 
-extension ThomasPresentationInfo.Modal.Placement {
-    fileprivate var isFullscreen: Bool {
-        if let horizontalMargins = self.margin?.horizontalMargins, horizontalMargins > 0 {
-            return false
-        }
+extension ThomasConstrainedSize {
+    /// The axes whose length is `auto`.
+    fileprivate var autoAxes: Axis.Set {
+        var axes: Axis.Set = []
+        if case .auto = width { axes.insert(.horizontal) }
+        if case .auto = height { axes.insert(.vertical) }
+        return axes
+    }
+}
 
-        if let verticalMargins = self.margin?.verticalMargins, verticalMargins > 0 {
-            return false
-        }
+extension Axis.Set {
+    fileprivate var complement: Axis.Set {
+        Axis.Set([.horizontal, .vertical]).subtracting(self)
+    }
+}
 
-        if case let .percent(height) = self.size.height, height >= 100.0,
-            case let .percent(width) = self.size.width, width >= 100.0
-        {
-            return true
+extension EdgeInsets {
+    /// Returns these insets with every edge off `axes` zeroed.
+    fileprivate func on(_ axes: Axis.Set) -> EdgeInsets {
+        EdgeInsets(
+            top: axes.contains(.vertical) ? top : 0,
+            leading: axes.contains(.horizontal) ? leading : 0,
+            bottom: axes.contains(.vertical) ? bottom : 0,
+            trailing: axes.contains(.horizontal) ? trailing : 0
+        )
+    }
+}
+
+extension Optional where Wrapped == ThomasMargin {
+    /// Returns the margin grown by `insets`, unchanged when there is nothing to add.
+    fileprivate func adding(_ insets: EdgeInsets) -> ThomasMargin? {
+        guard insets != EdgeInsets() else { return self }
+        return ThomasMargin(
+            top: (self?.top ?? 0) + insets.top,
+            bottom: (self?.bottom ?? 0) + insets.bottom,
+            start: (self?.start ?? 0) + insets.leading,
+            end: (self?.end ?? 0) + insets.trailing
+        )
+    }
+}
+
+extension ViewConstraints {
+    /// Returns these constraints with each declared length shortened by `insets` on its axis.
+    fileprivate func shortened(by insets: EdgeInsets) -> ViewConstraints {
+        guard insets != EdgeInsets() else { return self }
+        var result = self
+        if let width {
+            let shortened = max(0, width - insets.leading - insets.trailing)
+            result.width = shortened
+            result.maxWidth = shortened
         }
-        return false
+        if let height {
+            let shortened = max(0, height - insets.top - insets.bottom)
+            result.height = shortened
+            result.maxHeight = shortened
+        }
+        return result
     }
 }
 

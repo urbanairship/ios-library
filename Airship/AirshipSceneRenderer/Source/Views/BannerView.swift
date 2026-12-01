@@ -29,7 +29,7 @@ struct BannerView: View {
     /// content size).
     private static let fallbackDismissDistance: CGFloat = 100
     
-    private let presentation: ThomasPresentationInfo.Banner
+    let presentation: ThomasPresentationInfo.Banner
     private let layout: AirshipLayout
 
     @ObservedObject
@@ -69,7 +69,7 @@ struct BannerView: View {
 
     var body: some View {
         ZStack {
-            GeometryReader { metrics in
+            GeometryReader { _ in
                 RootView(
                     thomasEnvironment: thomasEnvironment,
                     layout: layout,
@@ -81,10 +81,7 @@ struct BannerView: View {
                         in: environment
                     )
 
-                    let banner = createBanner(
-                        placement: placement,
-                        metrics: metrics
-                    )
+                    let banner = createBanner(placement: placement)
                     Group {
                         if isShowing {
                             banner
@@ -140,15 +137,45 @@ struct BannerView: View {
         presentation.ios?.keyboardAvoidance == .overTheTop
     }
 
-    private func createBanner(
-        placement: ThomasPresentationInfo.Banner.Placement,
-        metrics: GeometryProxy
-    ) -> some View {
+    /// The window's safe area insets, with leading and trailing in the current layout direction.
+    private var windowInsets: EdgeInsets {
+        let insets = bannerConstraints.windowSafeAreaInsets
+        let isRightToLeft = layoutDirection == .rightToLeft
+        return EdgeInsets(
+            top: insets.top,
+            leading: isRightToLeft ? insets.trailing : insets.leading,
+            bottom: insets.bottom,
+            trailing: isRightToLeft ? insets.leading : insets.trailing
+        )
+    }
+
+    /// Returns the size the banner's percentages resolve against: its region, less the respected edges a filled axis keeps clear of.
+    ///
+    /// - Parameters:
+    ///   - safeArea: The placement's region and edge modes.
+    ///   - position: The placement's position.
+    /// - Returns: The region's size.
+    private func regionSize(_ safeArea: ThomasPlacementSafeArea, position: ThomasEdgePosition) -> CGSize {
+        guard safeArea.region == .window else { return bannerConstraints.safeAreaSize }
+        let window = bannerConstraints.windowSize
+        let kept = safeArea.keptClear(
+            windowInsets,
+            horizontal: .init(position.horizontal),
+            vertical: .init(position.vertical)
+        )
+        return CGSize(
+            width: window.width - (safeArea.fillsWidth ? kept.leading + kept.trailing : 0),
+            height: window.height - (safeArea.fillsHeight ? kept.top + kept.bottom : 0)
+        )
+    }
+
+    private func createBanner(placement: ThomasPresentationInfo.Banner.Placement) -> some View {
         let alignment = placement.position.asPosition.alignment
 
+        let safeArea = placement.safeArea
         let constraints = ViewConstraints(
-            size: self.bannerConstraints.windowSize,
-            safeAreaInsets: placement.ignoreSafeArea != true ? EdgeInsets() : metrics.safeAreaInsets
+            size: regionSize(safeArea, position: placement.position),
+            safeAreaInsets: safeArea.handedDown(windowInsets)
         )
 
         // The placement's border is drawn inside the size the author declared, as it is on Android
@@ -173,8 +200,8 @@ struct BannerView: View {
 
         /**
          * Banners rely on the viewController to reduce the parent view to avoid blocking the underlying view from recieving taps outside of the
-         * banner. When we adjust the view controller size, it also adjusts the GeometryReader metrics making them inaccurate. We still use the metrics to get safe area insets,
-         * but when calculating the size we need to use the window size in the shared bannerConstraints. Placement margins are also handled by the
+         * banner. When we adjust the view controller size, it also adjusts the GeometryReader metrics making them inaccurate, so sizes and insets
+         * come from the window's figures in the shared bannerConstraints. Placement margins are also handled by the
          * viewController to avoid margins being touchable dead areas.
          */
         return VStack {

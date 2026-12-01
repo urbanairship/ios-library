@@ -104,6 +104,8 @@ public enum ThomasPresentationInfo: ThomasSerializable {
             var size: ThomasConstrainedSize
             var position: ThomasEdgePosition
             var ignoreSafeArea: Bool?
+            var safeAreaInsets: ThomasPlacementSafeAreaInsets?
+            var sizeRelativeTo: ThomasSizeRelativeTo?
             var border: ThomasBorder?
             var backgroundColor: ThomasColor?
             // Optional for legacy payloads; nil renders as slide
@@ -120,6 +122,8 @@ public enum ThomasPresentationInfo: ThomasSerializable {
                 case size
                 case position
                 case ignoreSafeArea = "ignore_safe_area"
+                case safeAreaInsets = "safe_area_insets"
+                case sizeRelativeTo = "size_relative_to"
                 case border
                 case backgroundColor = "background_color"
                 case transition
@@ -224,6 +228,8 @@ public enum ThomasPresentationInfo: ThomasSerializable {
             var position: ThomasPosition?
             var shade: ThomasColor?
             var ignoreSafeArea: Bool?
+            var safeAreaInsets: ThomasPlacementSafeAreaInsets?
+            var sizeRelativeTo: ThomasSizeRelativeTo?
             var device: Device?
             var border: ThomasBorder?
             var backgroundColor: ThomasColor?
@@ -236,6 +242,8 @@ public enum ThomasPresentationInfo: ThomasSerializable {
                 case position
                 case shade = "shade_color"
                 case ignoreSafeArea = "ignore_safe_area"
+                case safeAreaInsets = "safe_area_insets"
+                case sizeRelativeTo = "size_relative_to"
                 case device
                 case border
                 case backgroundColor = "background_color"
@@ -410,5 +418,37 @@ public enum ThomasPresentationInfo: ThomasSerializable {
         in environment: ThomasSelectorEnvironment
     ) -> Placement {
         selectors?.firstMatch(environment)?.placement ?? defaultPlacement
+    }
+}
+
+extension ThomasPresentationInfo.Modal.Placement {
+    /// The placement's region and edge modes. Without `size_relative_to`, `ignore_safe_area: true` sizes it to the window.
+    var safeArea: ThomasPlacementSafeArea {
+        ThomasPlacementSafeArea(
+            ignoreSafeArea: ignoreSafeArea,
+            insets: safeAreaInsets,
+            sizeRelativeTo: sizeRelativeTo,
+            defaultRegion: ignoreSafeArea == true ? .window : .safeArea,
+            horizontal: .init(position?.horizontal),
+            vertical: .init(position?.vertical),
+            size: size,
+            margin: margin
+        )
+    }
+}
+
+extension ThomasPresentationInfo.Banner.Placement {
+    /// The placement's region and edge modes. Without `size_relative_to`, `ignore_safe_area: true` sizes it to the window.
+    var safeArea: ThomasPlacementSafeArea {
+        ThomasPlacementSafeArea(
+            ignoreSafeArea: ignoreSafeArea,
+            insets: safeAreaInsets,
+            sizeRelativeTo: sizeRelativeTo,
+            defaultRegion: ignoreSafeArea == true ? .window : .safeArea,
+            horizontal: .init(position.horizontal),
+            vertical: .init(position.vertical),
+            size: size,
+            margin: margin
+        )
     }
 }

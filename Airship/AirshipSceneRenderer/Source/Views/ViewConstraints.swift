@@ -5,17 +5,6 @@ import SwiftUI
 
 struct ViewConstraints: Equatable {
 
-    enum SafeAreaInsetsMode {
-        // Insets will be passed on to children
-        case ignore
-
-        // Insets will be consumed
-        case consume
-
-        // Insets will be consumed and applied as margins if the size is percent
-        case consumeMargin
-    }
-
     static let emptyEdgeSet: EdgeInsets = EdgeInsets(
         top: 0,
         leading: 0,
@@ -132,10 +121,16 @@ struct ViewConstraints: Equatable {
     var frameMinWidth: CGFloat? { uncappedAxes.contains(.horizontal) ? nil : minWidth?.safeValue }
     var frameMinHeight: CGFloat? { uncappedAxes.contains(.vertical) ? nil : minHeight?.safeValue }
 
-    init(size: CGSize, safeAreaInsets: EdgeInsets) {
+    /// Creates absolute constraints for a region that grows past `size` into the unsafe area.
+    ///
+    /// - Parameters:
+    ///   - size: The region's size before it extends.
+    ///   - extendedBy: How far the region reaches past `size` on each edge.
+    ///   - safeAreaInsets: The insets the region's children receive.
+    init(size: CGSize, extendedBy extended: EdgeInsets = EdgeInsets(), safeAreaInsets: EdgeInsets) {
         self.init(
-            width: size.width + safeAreaInsets.trailing + safeAreaInsets.leading,
-            height: size.height + safeAreaInsets.top + safeAreaInsets.bottom,
+            width: size.width + extended.trailing + extended.leading,
+            height: size.height + extended.top + extended.bottom,
             isHorizontalFixedSize: true,
             isVerticalFixedSize: true,
             isHorizontalAbsoluteSize: true,
@@ -261,12 +256,13 @@ struct ViewConstraints: Equatable {
         // altogether, taking the floor with it.
         let declaredWidth = childWidth
         let declaredHeight = childHeight
+        // Only on an auto axis: a declared length is already bounded, and the measurement may predate it.
         if let contentSize = contentSize {
-            if let maxWidth = childMaxWidth, contentSize.width >= maxWidth {
+            if declaredWidth == nil, let maxWidth = childMaxWidth, contentSize.width >= maxWidth {
                 childWidth = maxWidth
             }
 
-            if let maxHeight = childMaxHeight, contentSize.height >= maxHeight {
+            if declaredHeight == nil, let maxHeight = childMaxHeight, contentSize.height >= maxHeight {
                 childHeight = maxHeight
             }
         }
@@ -446,30 +442,17 @@ struct ViewConstraints: Equatable {
         _ size: ThomasSize,
         margin: ThomasMargin?,
         borderStrokeWidth: Double = 0,
-        safeAreaInsetsMode: SafeAreaInsetsMode = .ignore
+        safeAreaModes: ThomasSafeAreaInsets.Resolved = .cascadeAll
     ) -> ViewConstraints {
 
         let parentWidth: CGFloat? = self.width
         let parentHeight: CGFloat? = self.height
 
-        var horizontalMargins: CGFloat = margin?.horizontalMargins ?? 0.0
-        var verticalMargins: CGFloat = margin?.verticalMargins ?? 0.0
-
-        var safeAreaInsets: EdgeInsets = self.safeAreaInsets
-        switch safeAreaInsetsMode {
-        case .ignore:
-            break
-        case .consume:
-            safeAreaInsets = ViewConstraints.emptyEdgeSet
-        case .consumeMargin:
-            horizontalMargins =
-                horizontalMargins + self.safeAreaInsets.leading
-                + self.safeAreaInsets.trailing
-            verticalMargins =
-                verticalMargins + self.safeAreaInsets.top
-                + self.safeAreaInsets.bottom
-            safeAreaInsets = ViewConstraints.emptyEdgeSet
-        }
+        // A respected edge's inset is taken as margin, a `cascade` edge's is handed down, and an `ignore` edge's is dropped.
+        let consumed = safeAreaModes.consumed(self.safeAreaInsets)
+        let horizontalMargins = (margin?.horizontalMargins ?? 0) + consumed.leading + consumed.trailing
+        let verticalMargins = (margin?.verticalMargins ?? 0) + consumed.top + consumed.bottom
+        let safeAreaInsets = safeAreaModes.passedDown(self.safeAreaInsets)
 
         var childWidth = Self.resolve(size.width, parent: parentWidth, margins: horizontalMargins)
         var childHeight = Self.resolve(size.height, parent: parentHeight, margins: verticalMargins)
