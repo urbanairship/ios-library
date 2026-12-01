@@ -267,6 +267,22 @@ struct LedgerStoreTest {
     }
 
     @Test
+    func testUnknownResultDecodesAndRoundTrips() throws {
+        let body = #"{"type": "execution", "schedule_id": "s", "result": "future_result", "timestamp": 0}"#
+
+        let event = try JSONDecoder().decode(LedgerEvent.self, from: Data(body.utf8))
+        guard case .execution(let execution) = event else {
+            Issue.record("Expected execution event")
+            return
+        }
+        #expect(execution.result == .unknown("future_result"))
+
+        let data = try JSONEncoder().encode(event)
+        let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(object["result"] as? String == "future_result")
+    }
+
+    @Test
     func testEventCodableRoundTrip() throws {
         let events: [LedgerEvent] = [
             triggered(scheduleID: "s", sharedIDs: ["g"], triggerID: "t", variantAudienceID: "v", count: 2),
@@ -984,7 +1000,8 @@ final class LedgerStoreMigrationTest {
         appKey: String,
         scheduleID: String,
         sharedID: String?,
-        type: String = "execution"
+        type: String = "execution",
+        rawBody: String? = nil
     ) throws {
         let momd = try #require(
             AirshipAutomationResources.bundle.url(
@@ -1008,7 +1025,7 @@ final class LedgerStoreMigrationTest {
 
         let sharedIDField = sharedID.map { "\"shared_id\": \"\($0)\"," } ?? ""
         let resultField = type == "execution" ? "\"result\": \"succeeded\"," : ""
-        let body = """
+        let body = rawBody ?? """
         {
           "type": "\(type)",
           "schedule_id": "\(scheduleID)",
@@ -1092,6 +1109,23 @@ final class LedgerStoreMigrationTest {
         ])
         // Only the freshly recorded event is indexed under the group so far.
         #expect(try await store.events(scheduleID: "other", sharedIDs: ["group-1"]).count == 1)
+    }
+
+    @Test
+    func testUnreadableEventIsSkippedOnReadAndCompaction() async throws {
+        let appKey = UUID().uuidString
+        try seedV1Store(appKey: appKey, scheduleID: "schedule-1", sharedID: nil, rawBody: "not json")
+
+        let store = LedgerStore(appKey: appKey, inMemory: false)
+        try await store.recordEvents([
+            execution(scheduleID: "schedule-1", sharedIDs: [], timestamp: Date(timeIntervalSince1970: 1))
+        ])
+
+        #expect(try await store.events(scheduleID: "schedule-1", sharedIDs: []).count == 1)
+
+        // The first pass always decodes every row, so this exercises the skip.
+        try await store.compact(now: Date(timeIntervalSince1970: 2))
+        #expect(try await store.events(scheduleID: "schedule-1", sharedIDs: []).count == 1)
     }
 
     /// `triggered` events decode their own copy of the legacy `shared_id` key,

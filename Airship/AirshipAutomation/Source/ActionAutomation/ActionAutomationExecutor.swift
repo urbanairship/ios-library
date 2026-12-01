@@ -26,21 +26,28 @@ struct ActionAutomationExecutor: AutomationExecutorDelegate {
 
     func execute(data: AirshipJSON, preparedScheduleInfo: PreparedScheduleInfo) async -> ScheduleExecuteResult {
         guard preparedScheduleInfo.additionalAudienceCheckResult else {
+            // Spends the schedule's limit, same as a penalized audience miss.
+            await self.recordExecution(preparedScheduleInfo, result: .audienceMiss)
             return .finished
         }
 
         await actionRunner.runActions(data, situation: .automation, metadata: [:])
+        await self.recordExecution(preparedScheduleInfo, result: .succeeded)
+        return .finished
+    }
 
+    private func recordExecution(
+        _ info: PreparedScheduleInfo,
+        result: LedgerExecutionResult
+    ) async {
         await self.ledger.recordExecution(
-            scheduleID: preparedScheduleInfo.scheduleID,
-            sharedIDs: preparedScheduleInfo.ledgerSharedIDs,
-            triggerID: preparedScheduleInfo.triggerID,
-            variantAudienceID: preparedScheduleInfo.variantAudienceID,
-            result: .succeeded,
+            scheduleID: info.scheduleID,
+            sharedIDs: info.ledgerSharedIDs,
+            triggerID: info.triggerID,
+            variantAudienceID: info.variantAudienceID,
+            result: result,
             cancel: false
         )
-
-        return .finished
     }
 
     func interrupted(schedule: AutomationSchedule, preparedScheduleInfo: PreparedScheduleInfo) async -> InterruptedBehavior {

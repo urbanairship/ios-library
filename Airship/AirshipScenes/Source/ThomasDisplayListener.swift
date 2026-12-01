@@ -13,10 +13,15 @@ public final class ThomasDisplayListener: ThomasDelegate {
     public enum DisplayResult: Sendable, Equatable {
         case cancel
         case finished
+        /// Dismissed without ever becoming visible, e.g. pending embedded content
+        /// a custom style dismissed without showing. `cancel` is the dismissal's
+        /// own cancel flag.
+        case dropped(cancel: Bool)
     }
-    
+
     private let analytics: any ThomasLayoutMessageAnalyticsProtocol
     private var onDismiss: (@MainActor @Sendable (DisplayResult) -> Void)?
+    private var wasVisible: Bool = false
 
     public init(
         analytics: any ThomasLayoutMessageAnalyticsProtocol,
@@ -27,6 +32,9 @@ public final class ThomasDisplayListener: ThomasDelegate {
     }
 
     public func onVisibilityChanged(isVisible: Bool, isForegrounded: Bool) {
+        if isVisible {
+            wasVisible = true
+        }
         if isVisible, isForegrounded {
             analytics.recordEvent(ThomasLayoutDisplayEvent(), layoutContext: nil)
         }
@@ -114,7 +122,12 @@ public final class ThomasDisplayListener: ThomasDelegate {
     }
 
     public func onDismissed(cancel: Bool) {
-        self.onDismiss?(cancel ? .cancel : .finished)
+        let result: DisplayResult = if !wasVisible {
+            .dropped(cancel: cancel)
+        } else {
+            cancel ? .cancel : .finished
+        }
+        self.onDismiss?(result)
         self.onDismiss = nil
     }
 }

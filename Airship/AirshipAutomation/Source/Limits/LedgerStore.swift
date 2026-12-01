@@ -143,7 +143,7 @@ actor LedgerStore: LedgerStoreProtocol {
             // shared one to avoid overlapping use from a re-entrant call.
             let decoder = JSONDecoder()
             return try self.fetchEvents(predicate: predicate, context: context)
-                .map { try decoder.decode(LedgerEvent.self, from: $0.body) }
+                .compactMap { self.decodeEvent($0, decoder: decoder) }
         }
     }
 
@@ -337,12 +337,16 @@ actor LedgerStore: LedgerStoreProtocol {
             // than shared ones to avoid overlapping use from a re-entrant call.
             let decoder = JSONDecoder()
 
-            let existing = try self.fetchEvents(
+            // Unreadable rows are left out of the rewrite entirely, so they're never deleted.
+            let readable = try self.fetchEvents(
                 predicate: nil, context: context, prefetchSharedIDs: true
-            )
-            guard !existing.isEmpty else { return }
+            ).compactMap { entity in
+                self.decodeEvent(entity, decoder: decoder).map { (entity, $0) }
+            }
+            guard !readable.isEmpty else { return }
 
-            let events = try existing.map { try decoder.decode(LedgerEvent.self, from: $0.body) }
+            let existing = readable.map(\.0)
+            let events = readable.map(\.1)
             let compacted = LedgerCompactor.compact(events, now: now, maxEvents: maxEvents)
 
             // Non-mergeable singletons can keep the ledger over the cap; trace it
@@ -419,6 +423,28 @@ actor LedgerStore: LedgerStoreProtocol {
 
         let ids = Set(try context.fetch(request).compactMap { $0.event?.objectID })
         return ids.isEmpty ? nil : Array(ids)
+    }
+
+    /// Decodes a stored event, or returns nil when its body can't be read.
+    ///
+    /// One unreadable row must not fail the whole read: a failed limit read
+    /// treats the schedule as under its limit, so it would lift the limit for
+    /// every schedule that reads the row.
+    ///
+    /// - Parameters:
+    ///   - entity: The stored event.
+    ///   - decoder: The decoder to use.
+    /// - Returns: The event, or nil if it can't be decoded.
+    private nonisolated func decodeEvent(
+        _ entity: LedgerEventData,
+        decoder: JSONDecoder
+    ) -> LedgerEvent? {
+        do {
+            return try decoder.decode(LedgerEvent.self, from: entity.body)
+        } catch {
+            AirshipLogger.error("Skipping unreadable ledger event: \(error)")
+            return nil
+        }
     }
 
     private nonisolated func fetchEvents(

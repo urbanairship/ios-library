@@ -165,11 +165,7 @@ final class InAppMessageAutomationPreparer: AutomationPreparerDelegate {
     ) async -> DelegatePreparerResult<PreparedInAppMessageData> {
         let analytics = await analyticsFactory.makeAnalytics(preparedScheduleInfo: preparedScheduleInfo, message: message)
         await MainActor.run { analytics.recordEvent(event, layoutContext: nil) }
-        return switch behavior {
-        case .cancel: .cancel
-        case .skip: .skip
-        case .penalize: .penalize
-        }
+        return .suppressed(behavior)
     }
 
     func cancelled(scheduleID: String) async {

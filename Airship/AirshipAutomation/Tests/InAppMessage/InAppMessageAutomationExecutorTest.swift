@@ -310,6 +310,19 @@ struct InAppMessageAutomationExecutorTest {
         ])
     }
 
+    @Test(arguments: [true, false])
+    func testExecuteDroppedRecordsNothing(cancel: Bool) async throws  {
+        self.displayAdapter.onDisplay = { _, _ in
+            return .dropped(cancel: cancel)
+        }
+
+        let result = try await self.executor.execute(data: preparedData, preparedScheduleInfo: preparedInfo)
+        #expect(self.displayAdapter.displayed)
+        #expect(result == (cancel ? .cancel : .finished))
+        #expect(self.actionRunner.actionPayloads.isEmpty)
+        #expect(await self.ledger.recorded.isEmpty)
+    }
+
     @Test
     func testExecuteInControlGroup() async throws  {
         let scene = TestScene()
@@ -554,7 +567,16 @@ struct InAppMessageAutomationExecutorTest {
         #expect(!(self.displayAdapter.displayed))
         #expect(result == .finished)
         #expect(self.actionRunner.actionPayloads.isEmpty)
-        #expect(await self.ledger.recorded.isEmpty)
+        #expect(await self.ledger.recorded == [
+            .execution(
+                scheduleID: preparedInfo.scheduleID,
+                sharedIDs: [],
+                triggerID: nil,
+                variantAudienceID: nil,
+                result: .audienceMiss,
+                cancel: false
+            )
+        ])
     }
 
     @Test

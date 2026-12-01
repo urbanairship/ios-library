@@ -671,6 +671,48 @@ struct AutomationPreparerTest {
         #expect(result.isSkipped)
     }
 
+    @Test(arguments: [false, true], DelegateOutcome.allCases)
+    func testDelegateOutcomeLedgerRecording(isMessage: Bool, outcome: DelegateOutcome) async throws {
+        let automationSchedule = AutomationSchedule(
+            identifier: "suppressed",
+            data: isMessage
+                ? .inAppMessage(InAppMessage(name: "name", displayContent: .custom(.null)))
+                : .actions(AirshipJSON.string("actions payload")),
+            triggers: [],
+            created: Date(),
+            lastUpdated: Date()
+        )
+
+        self.remoteDataAccess.contactIDBlock = { _ in "contact ID" }
+        self.remoteDataAccess.requiresUpdateBlock = { _ in false }
+        self.remoteDataAccess.bestEffortRefreshBlock = { _ in true }
+        self.actionPreparer.outcome = outcome.delegateResult()
+        self.messagePreparer.outcome = outcome.delegateResult()
+
+        let result = await self.preparer.prepare(
+            schedule: automationSchedule,
+            triggerContext: triggerContext,
+            triggerSessionID: UUID().uuidString,
+            triggerID: "trigger-1"
+        )
+
+        #expect(result.isCancelled == outcome.expectsCancelled)
+
+        let expected: [TestAutomationLedger.Recorded] = outcome.recordedCancel.map { cancel in
+            [
+                .execution(
+                    scheduleID: "suppressed",
+                    sharedIDs: [],
+                    triggerID: "trigger-1",
+                    variantAudienceID: nil,
+                    result: .audienceMiss,
+                    cancel: cancel
+                )
+            ]
+        } ?? []
+        #expect(await self.ledger.recorded == expected)
+    }
+
     @Test
     func testPrepareActions() async throws {
         let automationSchedule = AutomationSchedule(
@@ -1002,6 +1044,47 @@ struct AutomationPreparerTest {
         #expect(await self.ledger.recorded == [
             .execution(
                 scheduleID: "deferred-miss",
+                sharedIDs: [],
+                triggerID: "trigger-1",
+                variantAudienceID: nil,
+                result: .audienceMiss,
+                cancel: false
+            )
+        ])
+    }
+
+    @Test
+    func testPrepareDeferredTimeoutWithoutRetryRecordsAudienceMiss() async throws {
+        let automationSchedule = AutomationSchedule(
+            identifier: "deferred-timeout",
+            data: .deferred(
+                DeferredAutomationData(
+                    url: URL(string: "example://")!,
+                    retryOnTimeOut: false,
+                    type: .inAppMessage
+                )
+            ),
+            triggers: [],
+            created: Date(),
+            lastUpdated: Date()
+        )
+
+        self.remoteDataAccess.contactIDBlock = { _ in "contact ID" }
+        self.remoteDataAccess.requiresUpdateBlock = { _ in false }
+        self.remoteDataAccess.bestEffortRefreshBlock = { _ in true }
+        await self.deferredResolver.onData { _ in .timedOut }
+
+        let result = await self.preparer.prepare(
+            schedule: automationSchedule,
+            triggerContext: triggerContext,
+            triggerSessionID: UUID().uuidString,
+            triggerID: "trigger-1"
+        )
+
+        #expect(result.isPenalize)
+        #expect(await self.ledger.recorded == [
+            .execution(
+                scheduleID: "deferred-timeout",
                 sharedIDs: [],
                 triggerID: "trigger-1",
                 variantAudienceID: nil,
@@ -1755,6 +1838,39 @@ struct AutomationPreparerTest {
 }
 
 
+/// A delegate outcome, independent of the delegate's data type, for parameterized tests.
+enum DelegateOutcome: CaseIterable, Sendable {
+    case suppressedCancel
+    case suppressedPenalize
+    case suppressedSkip
+    /// A plain cancel, e.g. a layout that fails to parse.
+    case cancel
+    case penalize
+
+    func delegateResult<T: Sendable>() -> DelegatePreparerResult<T> {
+        return switch self {
+        case .suppressedCancel: .suppressed(.cancel)
+        case .suppressedPenalize: .suppressed(.penalize)
+        case .suppressedSkip: .suppressed(.skip)
+        case .cancel: .cancel
+        case .penalize: .penalize
+        }
+    }
+
+    /// The `cancel` flag of the recorded `audience_miss`, or nil when nothing is recorded.
+    var recordedCancel: Bool? {
+        return switch self {
+        case .suppressedCancel: true
+        case .suppressedPenalize: false
+        case .suppressedSkip, .cancel, .penalize: nil
+        }
+    }
+
+    var expectsCancelled: Bool {
+        return self == .suppressedCancel || self == .cancel
+    }
+}
+
 final class TestPreparerDelegate<In: Sendable, Out: Sendable>: AutomationPreparerDelegate, @unchecked Sendable {
     typealias PrepareDataIn = In
     typealias PrepareDataOut = Out
@@ -1770,8 +1886,12 @@ final class TestPreparerDelegate<In: Sendable, Out: Sendable>: AutomationPrepare
     var prepareCalled: Bool = false
     var prepareBlock: (@Sendable (In, PreparedScheduleInfo) async -> Out)?
 
+    /// Returned instead of calling `prepareBlock` when set.
+    var outcome: DelegatePreparerResult<Out>?
+
     func prepare(data: In, preparedScheduleInfo: PreparedScheduleInfo) async throws -> DelegatePreparerResult<Out> {
         prepareCalled = true
+        if let outcome { return outcome }
         return .prepared(await prepareBlock!(data, preparedScheduleInfo))
     }
 }

@@ -67,7 +67,7 @@ struct ActionAutomationExecutorTest {
     }
 
     @Test
-    func testAdditionalAudienceMissRecordsNothing() async throws {
+    func testAdditionalAudienceMissRecordsAudienceMiss() async throws {
         var info = preparedScheduleInfo
         info.additionalAudienceCheckResult = false
 
@@ -75,7 +75,16 @@ struct ActionAutomationExecutorTest {
 
         #expect(result == .finished)
         #expect(self.actionRunner.actions == nil)
-        #expect(await self.ledger.recorded.isEmpty)
+        #expect(await self.ledger.recorded == [
+            .execution(
+                scheduleID: "some id",
+                sharedIDs: ["group-1"],
+                triggerID: "trigger-1",
+                variantAudienceID: nil,
+                result: .audienceMiss,
+                cancel: false
+            )
+        ])
     }
 
     @Test

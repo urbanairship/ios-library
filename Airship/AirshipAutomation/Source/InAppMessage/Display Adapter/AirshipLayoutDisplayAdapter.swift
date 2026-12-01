@@ -408,6 +408,7 @@ extension ThomasDisplayListener.DisplayResult {
         return switch self {
             case .finished: .finished
             case .cancel: .cancel
+            case .dropped(let cancel): .dropped(cancel: cancel)
             @unknown default: .finished
         }
     }

@@ -17,7 +17,11 @@ enum LedgerEventType: String, Sendable, Codable, Equatable, CaseIterable {
 /// How an `execution` event resolved. This is the fine axis: it never affects
 /// whether an execution is counted, only which executions an exclusion rule
 /// can subtract.
-enum LedgerExecutionResult: String, Sendable, Codable, Equatable, CaseIterable {
+///
+/// Decoding never rejects a string: a value this SDK doesn't know becomes
+/// ``unknown(_:)``, so an event written by a newer SDK still parses and still
+/// counts toward its limit.
+enum LedgerExecutionResult: Sendable, Equatable, Hashable {
     /// The schedule did its thing: the scene was displayed or the actions ran.
     case succeeded
 
@@ -36,17 +40,17 @@ enum LedgerExecutionResult: String, Sendable, Codable, Equatable, CaseIterable {
     /// named apart from `holdout` and a rule can exclude past iterations'
     /// controls without touching global holdouts. Counts toward the limit by
     /// default, same as any other execution.
-    case variantControl = "variant_control"
+    case variantControl
 
     /// The user reached the same last mile as `holdout`, but the resolved
     /// bucket belongs to a sibling schedule's arm in the same variant
     /// experiment. Not a control: the user wasn't assigned "no message,"
     /// just not this schedule's message. Counts toward the limit by
     /// default, same as any other execution.
-    case variantMiss = "variant_miss"
+    case variantMiss
 
     /// The audience check failed with a budget-consuming miss behavior.
-    case audienceMiss = "audience_miss"
+    case audienceMiss
 
     /// Synthesized from a pre-ledger execution count during migration.
     case backfill
@@ -56,6 +60,55 @@ enum LedgerExecutionResult: String, Sendable, Codable, Equatable, CaseIterable {
     /// like `succeeded` - the alternative is an attempt the ledger never
     /// learns about, which never stops the schedule from re-triggering.
     case interrupted
+
+    /// A result this SDK version doesn't recognize, keeping its raw value so a
+    /// compaction rewrite round-trips it. Counts toward the limit and matches
+    /// no exclusion rule.
+    case unknown(String)
+
+    /// Every result this SDK version recognizes.
+    static let known: [LedgerExecutionResult] = [
+        .succeeded, .holdout, .variantControl, .variantMiss,
+        .audienceMiss, .backfill, .interrupted
+    ]
+
+    /// The wire value.
+    var rawValue: String {
+        switch self {
+        case .succeeded: "succeeded"
+        case .holdout: "holdout"
+        case .variantControl: "variant_control"
+        case .variantMiss: "variant_miss"
+        case .audienceMiss: "audience_miss"
+        case .backfill: "backfill"
+        case .interrupted: "interrupted"
+        case .unknown(let value): value
+        }
+    }
+
+    /// The result for `rawValue`, or ``unknown(_:)`` when it isn't recognized.
+    ///
+    /// - Parameter rawValue: The wire value.
+    init(rawValue: String) {
+        self = Self.known.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    /// True for ``unknown(_:)``.
+    var isUnknown: Bool {
+        if case .unknown = self { return true }
+        return false
+    }
+}
+
+extension LedgerExecutionResult: Codable {
+    init(from decoder: any Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(self.rawValue)
+    }
 }
 
 /// The scope an event was recorded under. An event is always recorded under

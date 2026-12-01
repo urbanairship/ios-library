@@ -21,4 +21,6 @@ protocol DisplayAdapter: Sendable {
 enum DisplayResult: Sendable, Equatable {
     case cancel
     case finished
+    /// Dismissed without ever becoming visible. `cancel` is the dismissal's own cancel flag.
+    case dropped(cancel: Bool)
 }

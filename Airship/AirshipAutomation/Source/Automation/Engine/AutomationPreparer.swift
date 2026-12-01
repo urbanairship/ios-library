@@ -21,6 +21,9 @@ enum DelegatePreparerResult<T: Sendable>: Sendable {
     case cancel
     case skip
     case penalize
+    /// App or AI suppression turned the attempt away. Unlike a plain `cancel` or `penalize`,
+    /// this spends the limit as an `audience_miss` when the behavior does.
+    case suppressed(AutomationAudience.MissBehavior)
 }
 
 protocol AutomationPreparerDelegate<PrepareDataIn, PrepareDataOut>: Sendable {
@@ -255,6 +258,9 @@ struct AutomationPreparer: AutomationPreparerProtocol {
                 return .success(result: .skip)
             case .penalize:
                 return .success(result: .penalize)
+            case .suppressed(let behavior):
+                await self.recordAudienceMiss(schedule: schedule, triggerID: triggerID, behavior: behavior)
+                return .success(result: behavior.schedulePrepareResult)
             }
 
         case .inAppMessage(let data):
@@ -273,6 +279,9 @@ struct AutomationPreparer: AutomationPreparerProtocol {
                 return .success(result: .skip)
             case .penalize:
                 return .success(result: .penalize)
+            case .suppressed(let behavior):
+                await self.recordAudienceMiss(schedule: schedule, triggerID: triggerID, behavior: behavior)
+                return .success(result: behavior.schedulePrepareResult)
             }
 
         case .deferred(let deferred):
@@ -358,6 +367,12 @@ struct AutomationPreparer: AutomationPreparerProtocol {
             if (deferred.retryOnTimeOut != false) {
                 return .retry
             }
+            // No result of its own; a give-up timeout shares the `audience_miss` bucket.
+            await self.recordAudienceMiss(
+                schedule: schedule,
+                triggerID: triggerID,
+                behavior: .penalize
+            )
             return .success(result: .penalize, ignoreReturnOrder: true)
         case .outOfDate:
             await self.remoteDataAccess.notifyOutdated(schedule: schedule)

@@ -209,6 +209,8 @@ final class InAppMessageAutomationExecutor: AutomationExecutorDelegate {
                 ThomasLayoutResolutionEvent.audienceExcluded(),
                 layoutContext: nil
             )
+            // Spends the schedule's limit, same as a penalized audience miss.
+            await self.recordLedgerExecution(preparedScheduleInfo, result: .audienceMiss)
             return .finished
         }
 
@@ -265,16 +267,21 @@ final class InAppMessageAutomationExecutor: AutomationExecutorDelegate {
 
                 let displayResult = try await data.displayAdapter.display(displayTarget: displayTarget, analytics: data.analytics)
                 switch (displayResult) {
-                case .cancel:
+                case .cancel, .dropped(cancel: true):
                     result = .cancel
-                case .finished:
+                case .finished, .dropped(cancel: false):
                     result = .finished
                 }
 
-                await self.recordLedgerExecution(preparedScheduleInfo, result: .succeeded)
+                // Nobody saw a dropped message, so it spends no limit and runs no actions.
+                if case .dropped = displayResult {
+                    AirshipLogger.info("Display dropped \(preparedScheduleInfo.scheduleID)")
+                } else {
+                    await self.recordLedgerExecution(preparedScheduleInfo, result: .succeeded)
 
-                if let actions = data.message.actions  {
-                    data.actionRunner.runAsync(actions: actions)
+                    if let actions = data.message.actions  {
+                        data.actionRunner.runAsync(actions: actions)
+                    }
                 }
             } catch {
                 data.displayCoordinator.messageFinishedDisplaying(data.message)

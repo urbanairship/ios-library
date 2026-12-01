@@ -427,8 +427,8 @@ struct InAppMessageAutomationPreparerTest {
         preparer.onCheckSuppression = { _, _ in .suppress(.skip) }
 
         let result = try await self.preparer.prepare(data: message, preparedScheduleInfo: preparedScheduleInfo)
-        guard case .skip = result else {
-            Issue.record("Expected .skip, got \(result)")
+        guard case .suppressed(.skip) = result else {
+            Issue.record("Expected .suppressed(.skip), got \(result)")
             return
         }
     }
@@ -438,8 +438,8 @@ struct InAppMessageAutomationPreparerTest {
         preparer.onCheckSuppression = { _, _ in .suppress(.cancel) }
 
         let result = try await self.preparer.prepare(data: message, preparedScheduleInfo: preparedScheduleInfo)
-        guard case .cancel = result else {
-            Issue.record("Expected .cancel, got \(result)")
+        guard case .suppressed(.cancel) = result else {
+            Issue.record("Expected .suppressed(.cancel), got \(result)")
             return
         }
     }
@@ -449,8 +449,8 @@ struct InAppMessageAutomationPreparerTest {
         preparer.onCheckSuppression = { _, _ in .suppress(.penalize) }
 
         let result = try await self.preparer.prepare(data: message, preparedScheduleInfo: preparedScheduleInfo)
-        guard case .penalize = result else {
-            Issue.record("Expected .penalize, got \(result)")
+        guard case .suppressed(.penalize) = result else {
+            Issue.record("Expected .suppressed(.penalize), got \(result)")
             return
         }
     }
@@ -547,8 +547,8 @@ struct InAppMessageAutomationPreparerTest {
         }
 
         let result = try await self.preparer.prepare(data: suppressionMessage(), preparedScheduleInfo: suppressionInfo())
-        guard case .skip = result else {
-            Issue.record("Expected .skip, got \(result)")
+        guard case .suppressed(.skip) = result else {
+            Issue.record("Expected .suppressed(.skip), got \(result)")
             return
         }
     }
@@ -568,8 +568,8 @@ struct InAppMessageAutomationPreparerTest {
             preparedScheduleInfo: suppressionInfo(missBehavior: missBehavior)
         )
         switch (missBehavior, result) {
-        case (.cancel, .cancel), (.skip, .skip), (.penalize, .penalize): break
-        default: Issue.record("Expected .\(label), got \(result)")
+        case (.cancel, .suppressed(.cancel)), (.skip, .suppressed(.skip)), (.penalize, .suppressed(.penalize)): break
+        default: Issue.record("Expected .suppressed(.\(label)), got \(result)")
         }
     }
 

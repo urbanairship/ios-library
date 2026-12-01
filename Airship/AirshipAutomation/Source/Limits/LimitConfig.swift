@@ -388,7 +388,7 @@ extension LedgerEventMatch: Codable {
             // does not recognize. A rule listing only unknown results ends up
             // with an empty set, matching nothing.
             let results = try container.decodeIfPresent([String].self, forKey: .results)
-                .map { $0.compactMap(LedgerExecutionResult.init(rawValue:)) }
+                .map { $0.map(LedgerExecutionResult.init(rawValue:)).filter { !$0.isUnknown } }
             self = .execution(
                 .init(
                     timeBounds: timeBounds,

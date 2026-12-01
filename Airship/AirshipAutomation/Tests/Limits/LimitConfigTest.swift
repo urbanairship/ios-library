@@ -446,6 +446,16 @@ struct LimitConfigTest {
     }
 
     @Test
+    func testUnknownRecordedResultCountsAndMatchesNoExclusion() throws {
+        let json = """
+        { "or": [ { "source": { "type": "any" }, "match": { "type": "execution", "results": ["future_result"] } } ] }
+        """
+        let exclude = try JSONDecoder().decode(ExclusionSet.self, from: Data(json.utf8))
+        let events = [execution(result: .unknown("future_result"))]
+        #expect(isOverLimit(limit: 1, events: events, exclude: exclude))
+    }
+
+    @Test
     func testUnknownVariantAudienceIsNoOp() throws {
         let json = #"{"type": "execution", "variant_audience": {"type": "future_type"}}"#
         let match = try JSONDecoder().decode(LedgerEventMatch.self, from: Data(json.utf8))

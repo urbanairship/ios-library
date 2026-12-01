@@ -29,14 +29,29 @@ struct ThomasDisplayListenerTest {
 
     @Test
     func testDismiss() {
+        listener.onVisibilityChanged(isVisible: true, isForegrounded: true)
         listener.onDismissed(cancel: false)
         #expect(result.value == .finished)
     }
 
     @Test
     func testDismissAndCancel() {
+        listener.onVisibilityChanged(isVisible: true, isForegrounded: true)
         listener.onDismissed(cancel: true)
         #expect(result.value == .cancel)
+    }
+
+    @Test
+    func testDismissVisibleInBackgroundIsNotDropped() {
+        listener.onVisibilityChanged(isVisible: true, isForegrounded: false)
+        listener.onDismissed(cancel: false)
+        #expect(result.value == .finished)
+    }
+
+    @Test(arguments: [false, true])
+    func testDismissBeforeVisibleIsDropped(cancel: Bool) {
+        listener.onDismissed(cancel: cancel)
+        #expect(result.value == .dropped(cancel: cancel))
     }
 
     @Test("Visibility changes emits display event")
