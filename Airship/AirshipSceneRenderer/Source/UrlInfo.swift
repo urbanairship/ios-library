@@ -74,7 +74,15 @@ extension ThomasViewInfo {
                 return images.isEmpty ? nil : images
 
             case .stackImageView(let info):
-                let images = info.properties.items.imageURLInfos
+                var images: [URLInfo] = info.properties.items.imageURLInfos
+
+                if let overrides = info.overrides?.items {
+                    for override in overrides {
+                        guard let item = override.value else { continue }
+                        images.append(contentsOf: item.imageURLInfos)
+                    }
+                }
+
                 return images.isEmpty ? nil : images
 
             default: return nil

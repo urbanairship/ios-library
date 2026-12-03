@@ -32,24 +32,21 @@ struct StackImageButton : View {
         )
     }
 
-    private var resolvedLocalizedContentDescription: ThomasAccessibleInfo.Localized? {
-        ThomasPropertyOverride.resolveOptional(
+    private var resolvedAccessible: ThomasAccessibleInfo {
+        info.accessible.resolvingDescriptions(
             state: thomasState,
-            overrides: info.overrides?.localizedContentDescription,
-            defaultValue: info.accessible.localizedContentDescription
+            contentDescription: info.overrides?.contentDescription,
+            localizedContentDescription: info.overrides?.localizedContentDescription
         )
     }
 
     private var resolvedContentDescription: String? {
-        if let contentDescription = ThomasPropertyOverride.resolveOptional(
-            state: thomasState,
-            overrides: info.overrides?.contentDescription,
-            defaultValue: info.accessible.contentDescription
-        ) {
+        let accessible = resolvedAccessible
+        if let contentDescription = accessible.contentDescription {
             return contentDescription
         }
 
-        guard let localized = resolvedLocalizedContentDescription else {
+        guard let localized = accessible.localizedContentDescription else {
             return nil
         }
 
@@ -90,7 +87,7 @@ struct StackImageButton : View {
                 .constraints(constraints, fixedSize: true)
                 .thomasCommon(self.info, scope: [.background])
                 .accessible(
-                    self.info.accessible,
+                    self.resolvedAccessible,
                     associatedLabel: self.associatedLabel,
                     hideIfDescriptionIsMissing: false
                 )
@@ -156,9 +153,16 @@ struct StackImageItemsView: View {
                                 constraints: constraints,
                                 imageSize: imageSize
                             )
+                            .airshipApplyIfPresent(info.scale) { view, scale in
+                                // After fitting, so a crop keeps the item's aspect and auto lengths scale too.
+                                view.scaleEffect(min(max(scale, 0), 1))
+                            }
                         },
                         placeholder: {
                             AirshipProgressView()
+                                .airshipApplyIfPresent(info.scale) { view, scale in
+                                    view.scaleEffect(min(max(scale, 0), 1))
+                                }
                         }
                     )
                 case .shape(let info):

@@ -363,6 +363,100 @@ struct LayoutModelsTest {
     }
 
     @Test
+    func stackImageViewOverrides() throws {
+        let json = """
+            {
+                "presentation": {
+                    "type": "modal",
+                    "default_placement": {
+                        "size": { "width": "100%", "height": "100%" }
+                    }
+                },
+                "version": 1,
+                "view": {
+                    "type": "stack_image_view",
+                    "identifier": "nub",
+                    "content_description": "Nub",
+                    "items": [
+                        { "type": "icon", "icon": { "type": "icon", "icon": "close", "color": { "default": { "type": "hex", "hex": "#000000", "alpha": 1 } } } }
+                    ],
+                    "view_overrides": {
+                        "items": [
+                            {
+                                "when_state_matches": { "key": "flag", "value": { "equals": true } },
+                                "value": [
+                                    { "type": "image_url", "url": "https://example.com/override.png", "media_fit": "center_inside" }
+                                ]
+                            }
+                        ],
+                        "content_description": [
+                            { "when_state_matches": { "key": "flag", "value": { "equals": true } }, "value": "Override" }
+                        ],
+                        "localized_content_description": [
+                            { "value": { "ref": "nub_ref", "fallback": "Localized" } }
+                        ]
+                    }
+                }
+            }
+            """
+
+        let layout = try decode(json.data(using: .utf8)!)
+        guard case .stackImageView(let stackImageView) = layout.view else {
+            Issue.record("Expected a stack_image_view")
+            return
+        }
+
+        let overrides = try #require(stackImageView.overrides)
+        #expect(overrides.items?.first?.value?.count == 1)
+        #expect(overrides.contentDescription?.first?.value == "Override")
+        #expect(overrides.localizedContentDescription?.first?.value?.ref == "nub_ref")
+
+        // image_url items inside overrides should be prefetched
+        #expect(layout.urlInfos == [.image(url: "https://example.com/override.png")])
+
+        // Round trip
+        let encoded = try JSONEncoder().encode(layout)
+        let restored = try JSONDecoder().decode(AirshipLayout.self, from: encoded)
+        #expect(restored == layout)
+    }
+
+    @Test
+    func stackImageURLItemScale() throws {
+        let json = """
+            { "type": "image_url", "url": "https://example.com/icon.png", "media_fit": "center_inside", "scale": 0.5 }
+            """
+        let item = try JSONDecoder().decode(ThomasViewInfo.StackImageButton.Item.self, from: Data(json.utf8))
+        guard case .imageURL(let info) = item else {
+            Issue.record("Expected an image_url item")
+            return
+        }
+        #expect(info.scale == 0.5)
+
+        let encoded = try JSONEncoder().encode(item)
+        let encodedJSON = try JSONDecoder().decode(AirshipJSON.self, from: encoded)
+        #expect(encodedJSON.object?["scale"] == .number(0.5))
+        #expect(try JSONDecoder().decode(ThomasViewInfo.StackImageButton.Item.self, from: encoded) == item)
+    }
+
+    @Test
+    func stackImageURLItemWithoutScale() throws {
+        let json = """
+            { "type": "image_url", "url": "https://example.com/icon.png", "media_fit": "center_inside" }
+            """
+        let item = try JSONDecoder().decode(ThomasViewInfo.StackImageButton.Item.self, from: Data(json.utf8))
+        guard case .imageURL(let info) = item else {
+            Issue.record("Expected an image_url item")
+            return
+        }
+        #expect(info.scale == nil)
+
+        let encoded = try JSONEncoder().encode(item)
+        let encodedJSON = try JSONDecoder().decode(AirshipJSON.self, from: encoded)
+        #expect(encodedJSON.object?.keys.contains("scale") == false)
+        #expect(try JSONDecoder().decode(ThomasViewInfo.StackImageButton.Item.self, from: encoded) == item)
+    }
+
+    @Test
     func backgroundMediaIsPrefetched() throws {
         let json = """
             {

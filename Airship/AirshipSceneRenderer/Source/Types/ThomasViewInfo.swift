@@ -1127,6 +1127,7 @@ indirect enum ThomasViewInfo: ThomasSerializable {
                 var urlSelectors: [ThomasMediaUrlSelector]?
                 var mediaFit: ThomasMediaFit
                 var cropPosition: ThomasPosition?
+                var scale: Double?
 
                 enum CodingKeys: String, CodingKey {
                     case url
@@ -1134,6 +1135,7 @@ indirect enum ThomasViewInfo: ThomasSerializable {
                     case type
                     case cropPosition = "position"
                     case mediaFit = "media_fit"
+                    case scale
                 }
             }
 
@@ -1166,11 +1168,12 @@ indirect enum ThomasViewInfo: ThomasSerializable {
         var commonOverrides: CommonViewOverrides?
         var properties: Properties
         var accessible: ThomasAccessibleInfo
+        var overrides: StackImageButton.Overrides?
 
         func encode(to encoder: any Encoder) throws {
             try encoder.encode(
                 properties: commonProperties, properties, accessible,
-                overrides: commonOverrides
+                overrides: commonOverrides, overrides
             )
         }
 
@@ -1179,6 +1182,7 @@ indirect enum ThomasViewInfo: ThomasSerializable {
             self.properties = try decoder.decodeProperties()
             self.accessible = try decoder.decodeProperties()
             self.commonOverrides = try decoder.decodeOverrides()
+            self.overrides = try decoder.decodeOverrides()
         }
 
         struct Properties: ThomasSerializable {
