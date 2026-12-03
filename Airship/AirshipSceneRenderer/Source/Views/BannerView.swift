@@ -149,10 +149,28 @@ struct BannerView: View {
         )
     }
 
-    /// Returns the size the banner's percentages resolve against: its region, less the respected edges a filled axis keeps clear of.
+    /// Returns the window's insets less the part of the bottom inset covered by a keyboard the banner sits on.
     ///
     /// - Parameters:
     ///   - safeArea: The placement's region and edge modes.
+    ///   - position: The placement's position.
+    /// - Returns: The insets the banner's content can still be under.
+    private func insetsAboveKeyboard(_ safeArea: ThomasPlacementSafeArea, position: ThomasEdgePosition) -> EdgeInsets {
+        var insets = windowInsets
+        // A filled height is anchored at the top, so only a bottom-anchored banner rides the keyboard.
+        if position.vertical == .bottom, !safeArea.fillsHeight {
+            insets.bottom = max(0, insets.bottom - bannerConstraints.keyboardOverlap)
+        }
+        return insets
+    }
+
+    /// Returns the size the banner's percentages resolve against: its region, less how far each respected inset on a filled axis extends past that edge's margin.
+    ///
+    /// The margin counts toward a respected inset: a side with a 50pt inset and a 10pt margin loses 40 here and
+    /// 10 to the margin, so that edge sits 50pt in.
+    ///
+    /// - Parameters:
+    ///   - safeArea: The placement's region, edge modes and margins.
     ///   - position: The placement's position.
     /// - Returns: The region's size.
     private func regionSize(_ safeArea: ThomasPlacementSafeArea, position: ThomasEdgePosition) -> CGSize {
@@ -163,9 +181,11 @@ struct BannerView: View {
             horizontal: .init(position.horizontal),
             vertical: .init(position.vertical)
         )
+        let margin = safeArea.margin
+        func pastMargin(_ inset: CGFloat, _ margin: CGFloat) -> CGFloat { max(0, inset - margin) }
         return CGSize(
-            width: window.width - (safeArea.fillsWidth ? kept.leading + kept.trailing : 0),
-            height: window.height - (safeArea.fillsHeight ? kept.top + kept.bottom : 0)
+            width: window.width - (safeArea.fillsWidth ? pastMargin(kept.leading, margin.leading) + pastMargin(kept.trailing, margin.trailing) : 0),
+            height: window.height - (safeArea.fillsHeight ? pastMargin(kept.top, margin.top) + pastMargin(kept.bottom, margin.bottom) : 0)
         )
     }
 
@@ -175,7 +195,7 @@ struct BannerView: View {
         let safeArea = placement.safeArea
         let constraints = ViewConstraints(
             size: regionSize(safeArea, position: placement.position),
-            safeAreaInsets: safeArea.handedDown(windowInsets)
+            safeAreaInsets: safeArea.handedDown(insetsAboveKeyboard(safeArea, position: placement.position))
         )
 
         // The placement's border is drawn inside the size the author declared, as it is on Android

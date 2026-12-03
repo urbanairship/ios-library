@@ -12,7 +12,7 @@ import UIKit
 
 /// Renders containers, modals and banners under safe-area insets and reads where things land off the pixels.
 @MainActor
-@Suite("Safe area insets rendering", .serialized)
+@Suite("Safe area insets rendering", .serialized, .keyboardNotificationIsolation)
 struct SafeAreaInsetsRenderingTest {
 
     private final class StubThomasDelegate: ThomasDelegate {
@@ -113,16 +113,20 @@ struct SafeAreaInsetsRenderingTest {
         let width = Int(size.width)
         let height = Int(size.height)
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let context = try #require(CGContext(
-            data: &pixels,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: width * 4,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!,
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ))
-        context.draw(cgImage, in: CGRect(origin: .zero, size: size))
+        let drawn = pixels.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(
+                data: buffer.baseAddress,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            context.draw(cgImage, in: CGRect(origin: .zero, size: size))
+            return true
+        }
+        try #require(drawn)
         return Snapshot(pixels: pixels, width: width)
     }
 
@@ -451,6 +455,20 @@ struct SafeAreaInsetsRenderingTest {
         )
         #expect(child.snapshot.firstRow(x: 200, Self.red) == 50)
         #expect(child.snapshot.lastRow(x: 200, Self.red) == 99)
+    }
+
+    @Test("in the window region a modal's margin counts toward each respected inset")
+    func modalMarginCountsTowardRespectedInset() async throws {
+        let placement = #"""
+        "size": {"width": "100%", "height": 100}, "position": {"horizontal": "center", "vertical": "top"},
+        "size_relative_to": {"type": "window"}, "safe_area_insets": {"type": "all", "mode": "respect"}
+        """#
+
+        let inside = try await modal(#"\#(placement), "margin": {"top": 10}"#)
+        #expect(inside.snapshot.firstRow(x: 200, Self.red) == Int(inside.insets.top))
+
+        let past = try await modal(#"\#(placement), "margin": {"top": 70}"#)
+        #expect(past.snapshot.firstRow(x: 200, Self.red) == 70)
     }
 
     @Test("auto subtracts the placement's margin from what it hands down")
@@ -823,6 +841,57 @@ struct SafeAreaInsetsRenderingTest {
         #expect(frame.frame.maxX == frame.window.width - insets.right)
     }
 
+    @Test("in the window region a banner's margin counts toward each respected inset it reaches")
+    func bannerMarginCountsTowardRespectedInset() async throws {
+        let insets = UIEdgeInsets(top: 50, left: 40, bottom: 30, right: 30)
+        let respect = #""size_relative_to": {"type": "window"}, "safe_area_insets": {"type": "all", "mode": "respect"}"#
+
+        let top = try await banner(#"\#(Self.topBanner), \#(respect), "margin": {"top": 10, "start": 10, "end": 50}"#, windowInsets: insets)
+        #expect(top.frame.minY == insets.top)
+        #expect(top.frame.minX == insets.left)
+        #expect(top.frame.maxX == top.window.width - 50)
+
+        let pastInset = try await banner(#"\#(Self.topBanner), \#(respect), "margin": {"top": 70}"#, windowInsets: insets)
+        #expect(pastInset.frame.minY == 70)
+
+        let bottom = try await banner(#"\#(Self.bottomBanner), \#(respect), "margin": {"bottom": 10}"#, windowInsets: insets)
+        #expect(bottom.frame.maxY == bottom.window.height - insets.bottom)
+
+        let start = try await banner(
+            #""size": {"width": 100, "height": 60}, "position": {"horizontal": "start", "vertical": "center"}, \#(respect), "margin": {"start": 10}"#,
+            windowInsets: insets
+        )
+        #expect(start.frame.minX == insets.left)
+
+        let fullHeight = try await banner(
+            #""size": {"width": "100%", "height": "100%"}, "position": {"horizontal": "center", "vertical": "top"}, \#(respect), "margin": {"top": 10}"#,
+            windowInsets: insets
+        )
+        #expect(fullHeight.frame.minY == insets.top)
+        #expect(fullHeight.frame.maxY == fullHeight.window.height - insets.bottom)
+    }
+
+    @Test("a respecting bottom banner in the window region sits above the keyboard by its margin, and never below the safe area")
+    func respectingBottomBannerWithKeyboard() async throws {
+        let placement = #"\#(Self.bottomBanner), "size_relative_to": {"type": "window"}, "safe_area_insets": {"type": "all", "mode": "respect"}, "margin": {"bottom": 10}"#
+        let width = Self.bannerWindowSize.width
+        let height = Self.bannerWindowSize.height
+
+        let keyboard = CGRect(x: 0, y: 500, width: width, height: height - 500)
+        let lifted = try await banner(placement, keyboardFrame: keyboard)
+        #expect(lifted.frame.maxY == keyboard.minY - 10)
+
+        let shortKeyboard = CGRect(x: 0, y: height - 15, width: width, height: 15)
+        let floored = try await banner(placement, keyboardFrame: shortKeyboard)
+        #expect(floored.frame.maxY == floored.window.height - floored.insets.bottom)
+    }
+
+    @Test("in the safe area region a banner's margin is measured from the safe area")
+    func bannerMarginInSafeAreaRegion() async throws {
+        let frame = try await banner(#"\#(Self.topBanner), "ignore_safe_area": false, "margin": {"top": 10}"#)
+        #expect(frame.frame.minY == frame.insets.top + 10)
+    }
+
     @Test("a centred banner that doesn't fill its width centres in the window")
     func centredPartialWidthBannerCentresInWindow() async throws {
         let frame = try await banner(
@@ -928,6 +997,25 @@ struct SafeAreaInsetsRenderingTest {
         #expect(insetIsBackground)
         #expect(frame.snapshot.firstRow(x: x, Self.red) == top)
         #expect(frame.snapshot.lastRow(x: x, Self.red) == top + 47)
+    }
+
+    @Test("the keyboard tracker forgets the keyboard's frame once it hides")
+    func keyboardTrackerForgetsHiddenKeyboard() async throws {
+        let tracker = ThomasKeyboardTracker()
+        tracker.start()
+        let keyboard = CGRect(x: 0, y: 500, width: 400, height: 300)
+
+        NotificationCenter.default.post(
+            name: UIResponder.keyboardWillChangeFrameNotification,
+            object: nil,
+            userInfo: [UIResponder.keyboardFrameEndUserInfoKey: keyboard]
+        )
+        await Task.yield()
+        #expect(tracker.frame == keyboard)
+
+        NotificationCenter.default.post(name: UIResponder.keyboardDidHideNotification, object: nil)
+        await Task.yield()
+        #expect(tracker.frame == nil)
     }
 }
 

@@ -48,6 +48,7 @@ public struct ThomasViewControllerFactory {
             constraints: bannerConstraints
         )
 #else
+        ThomasKeyboardTracker.shared.start()
         let viewController = ThomasBannerViewController(
             rootView: rootView,
             constraints: bannerConstraints

@@ -18,6 +18,11 @@ public final class AutomationSDKModule: NSObject, AirshipSDKModule {
     }
     
     public static func load(_ args: AirshipModuleLoaderArgs) -> (any AirshipSDKModule)? {
+#if !os(macOS) && !os(watchOS)
+        // From takeOff, so a banner's first display knows about a keyboard raised before it.
+        ThomasKeyboardTracker.shared.start()
+#endif
+
         /// Utils
         let remoteDataAccess = AutomationRemoteDataAccess(remoteData: args.remoteData)
         let assetManager = AssetCacheManager()
