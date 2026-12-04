@@ -177,15 +177,15 @@ struct ModalView: View {
         let parentHeight = windowConstraints.height?.subtract(
             placement.margin?.verticalMargins ?? 0
         )
-        // Capped by the room a respected edge leaves, so the floor can't push the frame back into the inset.
+        // Capped by the shortened length, or the room when auto, so the floor can't push the frame back into a respected inset.
         let roomWidth = parentWidth.map { max(0, $0 - clearance.leading - clearance.trailing - placementStroke) }
         let roomHeight = parentHeight.map { max(0, $0 - clearance.top - clearance.bottom - placementStroke) }
         let minWidthFloor = placement.size.minWidth?.calculateSize(parentWidth)
             .map { max(0, $0 - placementStroke) }
-            .map { clearance.leading + clearance.trailing > 0 ? min($0, roomWidth ?? $0) : $0 }
+            .map { clearance.leading + clearance.trailing > 0 ? min($0, contentConstraints.width ?? roomWidth ?? $0) : $0 }
         let minHeightFloor = placement.size.minHeight?.calculateSize(parentHeight)
             .map { max(0, $0 - placementStroke) }
-            .map { clearance.top + clearance.bottom > 0 ? min($0, roomHeight ?? $0) : $0 }
+            .map { clearance.top + clearance.bottom > 0 ? min($0, contentConstraints.height ?? roomHeight ?? $0) : $0 }
 
         // A respected edge's inset is carried as margin, which a percentage minimum would otherwise lose from its share of the region.
         if clearance.leading + clearance.trailing > 0, contentConstraints.width == nil, let minWidthFloor {

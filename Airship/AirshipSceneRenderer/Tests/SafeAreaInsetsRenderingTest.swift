@@ -594,6 +594,65 @@ struct SafeAreaInsetsRenderingTest {
         #expect(bottom - top + 1 == 200)
     }
 
+    private static func centredMinHeight(height: String, safeArea: String) -> String {
+        #"""
+        "size": {"width": "100%", "height": \#(height), "min_height": "80%"}, "size_relative_to": {"type": "window"},
+        \#(Self.fill("#0000FF")), \#(safeArea)
+        """#
+    }
+
+    @Test("a minimum on a declared height shortened by a respected edge keeps the background out of the inset", arguments: [
+        #""80%""#,
+        #""50%""#,
+    ], [
+        #""ignore_safe_area": false"#,
+        #""safe_area_insets": {"type": "all", "mode": "respect"}"#,
+        #""ignore_safe_area": true, "safe_area_insets": {"type": "all", "mode": "respect"}"#,
+    ])
+    func minHeightOnDeclaredHeightCrossingRespectedEdge(height: String, safeArea: String) async throws {
+        let frame = try await modal(
+            Self.centredMinHeight(height: height, safeArea: safeArea),
+            view: #"{"type": "empty_view"}"#
+        )
+        #expect(frame.snapshot.firstRow(x: 200, Self.blue) == 50)
+        #expect(frame.snapshot.lastRow(x: 200, Self.blue) == 359)
+    }
+
+    private static func centredMinWidth(width: String, safeArea: String) -> String {
+        #"""
+        "size": {"width": \#(width), "height": "100%", "min_width": "80%"}, "size_relative_to": {"type": "window"},
+        \#(Self.fill("#0000FF")), \#(safeArea)
+        """#
+    }
+
+    @Test("a minimum on a declared width shortened by a respected edge keeps the background out of the inset", arguments: [
+        #""80%""#,
+        #""50%""#,
+    ], [
+        #""ignore_safe_area": false"#,
+        #""safe_area_insets": {"type": "all", "mode": "respect"}"#,
+        #""ignore_safe_area": true, "safe_area_insets": {"type": "all", "mode": "respect"}"#,
+    ])
+    func minWidthOnDeclaredWidthCrossingRespectedEdge(width: String, safeArea: String) async throws {
+        let frame = try await modal(
+            Self.centredMinWidth(width: width, safeArea: safeArea),
+            view: #"{"type": "empty_view"}"#,
+            insets: UIEdgeInsets(top: 0, left: 50, bottom: 0, right: 34)
+        )
+        #expect(frame.snapshot.firstColumn(y: 200, Self.blue) == 50)
+        #expect(frame.snapshot.lastColumn(y: 200, Self.blue) == 359)
+    }
+
+    @Test("a minimum larger than a declared height that crosses no inset is honoured")
+    func minHeightOnDeclaredHeightClearOfInsets() async throws {
+        let frame = try await modal(#"""
+        "size": {"width": "100%", "height": "50%", "min_height": "70%"}, "size_relative_to": {"type": "window"},
+        \#(Self.fill("#0000FF")), "safe_area_insets": {"type": "all", "mode": "respect"}
+        """#, view: #"{"type": "empty_view"}"#)
+        #expect(frame.snapshot.firstRow(x: 200, Self.blue) == 60)
+        #expect(frame.snapshot.lastRow(x: 200, Self.blue) == 339)
+    }
+
     // MARK: Modal placement change
 
     @Test("a modal takes its new placement's declared size when a placement change makes it shorter")
