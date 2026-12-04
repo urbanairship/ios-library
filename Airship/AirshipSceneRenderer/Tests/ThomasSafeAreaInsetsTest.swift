@@ -153,12 +153,12 @@ struct ThomasSafeAreaInsetsTest {
         let window = try modalPlacement(#"""
         \#(Self.full), "margin": {"top": 20}, "size_relative_to": {"type": "window"}, "safe_area_insets": {"type": "all", "mode": "cascade"}
         """#).safeArea
-        #expect(window.handedDown(Self.insets) == Self.insets)
+        #expect(window.handedDown(Self.insets, frameDistance: nil) == Self.insets)
 
         let safeArea = try modalPlacement(#"""
         \#(Self.full), "size_relative_to": {"type": "safe_area"}, "safe_area_insets": {"type": "all", "mode": "cascade"}
         """#).safeArea
-        #expect(safeArea.handedDown(Self.insets) == EdgeInsets())
+        #expect(safeArea.handedDown(Self.insets, frameDistance: nil) == EdgeInsets())
     }
 
     // MARK: Auto
@@ -167,18 +167,53 @@ struct ThomasSafeAreaInsetsTest {
     func autoFullscreen() throws {
         let window = try modalPlacement(#"\#(Self.full), "ignore_safe_area": true, "safe_area_insets": {"type": "auto"}"#).safeArea
         #expect(window.modes == .cascadeAll)
-        #expect(window.handedDown(Self.insets) == Self.insets)
+        #expect(window.handedDown(Self.insets, frameDistance: nil) == Self.insets)
 
         let safeArea = try modalPlacement(#"\#(Self.full), "safe_area_insets": {"type": "auto"}"#).safeArea
         #expect(safeArea.modes == .cascadeAll)
-        #expect(safeArea.handedDown(Self.insets) == EdgeInsets())
+        #expect(safeArea.handedDown(Self.insets, frameDistance: nil) == EdgeInsets())
     }
 
-    @Test("auto on a centred card reaches no edge and hands nothing down")
+    @Test("auto on a centred card hands nothing down until its size is known")
     func autoCentredCard() throws {
         let card = try modalPlacement(#""size": {"width": "60%", "height": "60%"}, "ignore_safe_area": true, "safe_area_insets": {"type": "auto"}"#).safeArea
-        #expect(card.modes == .respectAll)
-        #expect(card.handedDown(Self.insets) == EdgeInsets())
+        #expect(card.modes == .cascadeAll)
+        #expect(card.handedDown(Self.insets, frameDistance: nil) == EdgeInsets())
+    }
+
+    @Test("auto hands down how far the frame reaches into each inset, and is never clipped")
+    func autoOverlap() throws {
+        let window = CGSize(width: 390, height: 844)
+        let insets = EdgeInsets(top: 50, leading: 0, bottom: 34, trailing: 0)
+        func handed(_ height: String) throws -> EdgeInsets {
+            let safeArea = try modalPlacement(#"""
+            "size": {"width": "100%", "height": "\#(height)"}, "ignore_safe_area": true, "safe_area_insets": {"type": "auto"}
+            """#).safeArea
+            // Rounded, as `contentConstraints` rounds the length a modal is laid out at.
+            let frame = CGSize(width: 390, height: (844 * (Double(height.dropLast())! / 100)).rounded())
+            #expect(safeArea.intrusion(frame: frame, window: window, insets: insets, horizontal: .center, vertical: .center) == EdgeInsets())
+            return safeArea.handedDown(insets, frameDistance: safeArea.frameDistance(frame: frame, window: window))
+        }
+
+        let full = try handed("100%")
+        #expect(full == EdgeInsets(top: 50, leading: 0, bottom: 34, trailing: 0))
+        let nearlyFull = try handed("99%")
+        #expect(nearlyFull == EdgeInsets(top: 46, leading: 0, bottom: 30, trailing: 0))
+        let ninety = try handed("90%")
+        #expect(ninety == EdgeInsets(top: 8, leading: 0, bottom: 0, trailing: 0))
+        #expect(try handed("50%") == EdgeInsets())
+    }
+
+    @Test("auto places the frame by its anchors and margins when measuring its distance")
+    func autoFrameDistance() throws {
+        let pinned = try modalPlacement(#"""
+        "size": {"width": "100%", "height": 300}, "position": {"horizontal": "center", "vertical": "top"},
+        "margin": {"top": 10}, "ignore_safe_area": true, "safe_area_insets": {"type": "auto"}
+        """#).safeArea
+        let distance = pinned.frameDistance(frame: CGSize(width: 390, height: 300), window: CGSize(width: 390, height: 844))
+        #expect(distance == EdgeInsets(top: 10, leading: 0, bottom: 534, trailing: 0))
+        #expect(pinned.handedDown(EdgeInsets(top: 50, leading: 0, bottom: 34, trailing: 0), frameDistance: distance)
+            == EdgeInsets(top: 40, leading: 0, bottom: 0, trailing: 0))
     }
 
     @Test("auto on a top-pinned modal reaches the top, and the sides only when it fills them")
@@ -187,14 +222,14 @@ struct ThomasSafeAreaInsetsTest {
         "size": {"width": "100%", "height": 100}, "position": {"horizontal": "center", "vertical": "top"},
         "ignore_safe_area": true, "safe_area_insets": {"type": "auto"}
         """#).safeArea
-        #expect(pinned.modes == .init(top: .cascade, bottom: .respect, leading: .cascade, trailing: .cascade))
-        #expect(pinned.handedDown(Self.insets) == EdgeInsets(top: 50, leading: 20, bottom: 0, trailing: 10))
+        #expect(pinned.modes == .cascadeAll)
+        #expect(pinned.handedDown(Self.insets, frameDistance: nil) == EdgeInsets(top: 50, leading: 20, bottom: 0, trailing: 10))
 
         let narrow = try modalPlacement(#"""
         "size": {"width": "80%", "height": 100}, "position": {"horizontal": "start", "vertical": "top"},
         "ignore_safe_area": true, "safe_area_insets": {"type": "auto"}
         """#).safeArea
-        #expect(narrow.modes == .init(top: .cascade, bottom: .respect, leading: .cascade, trailing: .respect))
+        #expect(narrow.handedDown(Self.insets, frameDistance: nil) == EdgeInsets(top: 50, leading: 20, bottom: 0, trailing: 0))
     }
 
     @Test("auto takes the margin out of what a reached edge hands down, and never hands down less than zero")
@@ -203,19 +238,30 @@ struct ThomasSafeAreaInsetsTest {
         "size": {"width": "100%", "height": 100}, "position": {"horizontal": "center", "vertical": "top"},
         "margin": {"top": 20, "start": 30}, "ignore_safe_area": true, "safe_area_insets": {"type": "auto"}
         """#).safeArea
-        #expect(margined.handedDown(Self.insets) == EdgeInsets(top: 30, leading: 0, bottom: 0, trailing: 10))
+        #expect(margined.handedDown(Self.insets, frameDistance: nil) == EdgeInsets(top: 30, leading: 0, bottom: 0, trailing: 10))
     }
 
-    @Test("auto never fills with a smaller maximum, an aspect ratio, or an auto length")
-    func autoFillRules() throws {
-        func modes(_ size: String) throws -> ThomasSafeAreaInsets.Resolved {
-            try modalPlacement(#""size": {\#(size)}, "safe_area_insets": {"type": "auto"}"#).safeArea.modes
+    @Test("auto respects only the free edges of an axis sized to its content")
+    func autoContentSizedAxes() throws {
+        func modes(_ size: String, position: String = "") throws -> ThomasSafeAreaInsets.Resolved {
+            try modalPlacement(#""size": {\#(size)}\#(position), "safe_area_insets": {"type": "auto"}"#).safeArea.modes
         }
-        #expect(try modes(#""width": "100%", "height": "100%", "max_height": "120%""#) == .cascadeAll)
-        #expect(try modes(#""width": "100%", "height": "100%", "max_height": "90%""#) == .init(top: .respect, bottom: .respect, leading: .cascade, trailing: .cascade))
-        #expect(try modes(#""width": "100%", "height": "100%", "max_height": 500"#) == .init(top: .respect, bottom: .respect, leading: .cascade, trailing: .cascade))
-        #expect(try modes(#""width": "100%", "height": "100%", "aspect_ratio": 1"#) == .respectAll)
+        #expect(try modes(#""width": "100%", "height": "100%", "max_height": "90%""#) == .cascadeAll)
+        #expect(try modes(#""width": "100%", "height": "auto", "aspect_ratio": 1"#) == .cascadeAll)
         #expect(try modes(#""width": "100%", "height": "auto""#) == .init(top: .respect, bottom: .respect, leading: .cascade, trailing: .cascade))
+        #expect(try modes(#""width": "auto", "height": 100"#, position: #", "position": {"horizontal": "start", "vertical": "center"}"#)
+            == .init(top: .cascade, bottom: .cascade, leading: .cascade, trailing: .respect))
+    }
+
+    @Test("before its size is known, auto hands down only on edges the frame reaches")
+    func autoReachedFallback() throws {
+        func handed(_ size: String) throws -> EdgeInsets {
+            try modalPlacement(#""size": {\#(size)}, "ignore_safe_area": true, "safe_area_insets": {"type": "auto"}"#)
+                .safeArea.handedDown(Self.insets, frameDistance: nil)
+        }
+        #expect(try handed(#""width": "100%", "height": "100%", "max_height": "120%""#) == Self.insets)
+        #expect(try handed(#""width": "100%", "height": "100%", "max_height": "90%""#) == EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 10))
+        #expect(try handed(#""width": "100%", "height": "100%", "aspect_ratio": 1"#) == EdgeInsets())
     }
 
     @Test("auto on a bottom-anchored auto-height modal reaches only the bottom and the sides it fills")
@@ -225,16 +271,16 @@ struct ThomasSafeAreaInsetsTest {
         "ignore_safe_area": true, "safe_area_insets": {"type": "auto"}
         """#).safeArea
         #expect(sheet.modes == .init(top: .respect, bottom: .cascade, leading: .cascade, trailing: .cascade))
-        #expect(sheet.handedDown(Self.insets) == EdgeInsets(top: 0, leading: 20, bottom: 34, trailing: 10))
+        #expect(sheet.handedDown(Self.insets, frameDistance: nil) == EdgeInsets(top: 0, leading: 20, bottom: 34, trailing: 10))
     }
 
-    @Test("auto on a banner reaches the edge it is anchored to")
+    @Test("auto on a banner with a declared height passes on every edge")
     func autoBanner() throws {
         let banner = try bannerPlacement(#"""
         "size": {"width": "100%", "height": 60}, "position": {"horizontal": "center", "vertical": "bottom"},
         "safe_area_insets": {"type": "auto"}
         """#).safeArea
-        #expect(banner.modes == .init(top: .respect, bottom: .cascade, leading: .cascade, trailing: .cascade))
+        #expect(banner.modes == .cascadeAll)
     }
 
     // MARK: Respect clipping

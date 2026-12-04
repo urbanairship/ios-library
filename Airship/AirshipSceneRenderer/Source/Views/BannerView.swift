@@ -189,13 +189,39 @@ struct BannerView: View {
         )
     }
 
+    /// Returns the banner's distance from each window edge under `auto` in the window region, once its size is known.
+    ///
+    /// - Parameters:
+    ///   - safeArea: The placement's region, edge modes and anchors.
+    ///   - contentConstraints: The banner's content constraints, border excluded.
+    ///   - strokeWidth: The placement's border stroke width.
+    /// - Returns: The distance on each edge, or nil when it isn't needed or the size isn't known yet.
+    private func frameDistance(
+        _ safeArea: ThomasPlacementSafeArea,
+        contentConstraints: ViewConstraints,
+        strokeWidth: Double
+    ) -> EdgeInsets? {
+        guard safeArea.isAuto, safeArea.region == .window else { return nil }
+        let stroke = CGFloat(strokeWidth * 2)
+        // `contentSize` is measured outside the border, so it is already the footprint.
+        guard let width = contentConstraints.width.map({ $0 + stroke }) ?? contentSize?.width,
+              let height = contentConstraints.height.map({ $0 + stroke }) ?? contentSize?.height
+        else {
+            return nil
+        }
+        return safeArea.frameDistance(
+            frame: CGSize(width: width, height: height),
+            window: bannerConstraints.windowSize
+        )
+    }
+
     private func createBanner(placement: ThomasPresentationInfo.Banner.Placement) -> some View {
         let alignment = placement.position.asPosition.alignment
 
         let safeArea = placement.safeArea
         let constraints = ViewConstraints(
             size: regionSize(safeArea, position: placement.position),
-            safeAreaInsets: safeArea.handedDown(insetsAboveKeyboard(safeArea, position: placement.position))
+            safeAreaInsets: EdgeInsets()
         )
 
         // The placement's border is drawn inside the size the author declared, as it is on Android
@@ -211,11 +237,15 @@ struct BannerView: View {
             ViewConstraints.deductingBorder(from: measured, strokeWidth: strokeWidth)
         }
 
-        let contentConstraints = constraints.contentConstraints(
+        var contentConstraints = constraints.contentConstraints(
             placement.size,
             contentSize: measuredContent,
             margin: placement.margin,
             borderStrokeWidth: strokeWidth
+        )
+        contentConstraints.safeAreaInsets = safeArea.handedDown(
+            insetsAboveKeyboard(safeArea, position: placement.position),
+            frameDistance: frameDistance(safeArea, contentConstraints: contentConstraints, strokeWidth: strokeWidth)
         )
 
         /**

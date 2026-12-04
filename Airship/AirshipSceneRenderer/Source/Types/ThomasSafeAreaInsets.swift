@@ -216,6 +216,10 @@ struct ThomasPlacementSafeArea: Equatable, Sendable {
     /// Each edge's mode, with an `auto` edge already resolved to `cascade` or `respect`.
     let modes: ThomasSafeAreaInsets.Resolved
     let isAuto: Bool
+    /// Where the placement sits horizontally.
+    let horizontal: Anchor
+    /// Where the placement sits vertically.
+    let vertical: Anchor
     /// Whether the declared width fills its axis: exactly `100%`, no smaller maximum, and no aspect ratio.
     let fillsWidth: Bool
     /// Whether the declared height fills its axis: exactly `100%`, no smaller maximum, and no aspect ratio.
@@ -225,9 +229,9 @@ struct ThomasPlacementSafeArea: Equatable, Sendable {
 
     /// Resolves a placement's region and edge modes.
     ///
-    /// Without `size_relative_to`, the region is `defaultRegion`. An `auto` edge is
-    /// `cascade` when the placement reaches it (anchored to it, or filling that axis) and `respect`
-    /// otherwise, decided from the declared geometry only.
+    /// Without `size_relative_to`, the region is `defaultRegion`. Under `auto` every edge is `cascade`,
+    /// except the free edges of an axis sized to its content (`auto`, not set by an aspect ratio), which are
+    /// `respect`: padding there would grow the frame further into the inset.
     ///
     /// - Parameters:
     ///   - ignoreSafeArea: The `ignore_safe_area` boolean.
@@ -261,6 +265,8 @@ struct ThomasPlacementSafeArea: Equatable, Sendable {
             trailing: margin?.end ?? 0
         )
 
+        self.horizontal = horizontal
+        self.vertical = vertical
         self.fillsWidth = Self.fills(size.width, max: size.maxWidth, aspectRatio: size.aspectRatio)
         self.fillsHeight = Self.fills(size.height, max: size.maxHeight, aspectRatio: size.aspectRatio)
 
@@ -277,14 +283,24 @@ struct ThomasPlacementSafeArea: Equatable, Sendable {
             break
         }
 
-        func mode(reached: Bool) -> ThomasSafeAreaInsets.Mode { reached ? .cascade : .respect }
+        let fitsRatio = size.aspectRatio != nil && Self.isAuto(size.width) != Self.isAuto(size.height)
+        let autoWidth = Self.isAuto(size.width) && !fitsRatio
+        let autoHeight = Self.isAuto(size.height) && !fitsRatio
+        func mode(growsWithContent: Bool, anchored: Bool) -> ThomasSafeAreaInsets.Mode {
+            growsWithContent && !anchored ? .respect : .cascade
+        }
         self.modes = ThomasSafeAreaInsets.Resolved(
-            top: mode(reached: vertical == .start || fillsHeight),
-            bottom: mode(reached: vertical == .end || fillsHeight),
-            leading: mode(reached: horizontal == .start || fillsWidth),
-            trailing: mode(reached: horizontal == .end || fillsWidth)
+            top: mode(growsWithContent: autoHeight, anchored: vertical == .start),
+            bottom: mode(growsWithContent: autoHeight, anchored: vertical == .end),
+            leading: mode(growsWithContent: autoWidth, anchored: horizontal == .start),
+            trailing: mode(growsWithContent: autoWidth, anchored: horizontal == .end)
         )
         self.isAuto = true
+    }
+
+    private static func isAuto(_ length: ThomasSizeConstraint) -> Bool {
+        if case .auto = length { return true }
+        return false
     }
 
     /// Whether a declared length fills its axis: exactly `100%`, any maximum at least `100%`, and no aspect ratio.
@@ -304,22 +320,69 @@ struct ThomasPlacementSafeArea: Equatable, Sendable {
     /// Returns the insets the placement hands its content.
     ///
     /// A `cascade` edge hands down what the region leaves uncovered, `max(0, inset − regionOffset)`: the whole
-    /// inset in the window region and nothing in the safe area region. An `auto` edge that reaches the inset
-    /// also takes out its margin, `max(0, inset − regionOffset − margin)`.
+    /// inset in the window region and nothing in the safe area region.
     ///
-    /// - Parameter insets: The window's safe area insets.
+    /// Under `auto` each `cascade` edge hands down how far the frame reaches into its inset,
+    /// `max(0, inset − frameDistance)`: a centred 99%-tall modal in an 844pt window is 836pt tall once rounded,
+    /// so with a 50pt notch it sits 4pt from the top and hands down 46pt. Until the frame's size is known, only the edges it reaches
+    /// (anchored to, or filling that axis) hand down, `max(0, inset − regionOffset − margin)`.
+    ///
+    /// - Parameters:
+    ///   - insets: The window's safe area insets.
+    ///   - frameDistance: The frame's distance from each window edge, if its size is known; read only under `auto`.
     /// - Returns: The insets handed down.
-    func handedDown(_ insets: EdgeInsets) -> EdgeInsets {
-        func uncovered(_ inset: CGFloat, _ margin: CGFloat) -> CGFloat {
+    func handedDown(_ insets: EdgeInsets, frameDistance: EdgeInsets?) -> EdgeInsets {
+        func less(_ inset: CGFloat, _ amount: CGFloat) -> CGFloat { max(0, inset - amount) }
+        if isAuto, let frameDistance {
+            return modes.passedDown(EdgeInsets(
+                top: less(insets.top, frameDistance.top),
+                leading: less(insets.leading, frameDistance.leading),
+                bottom: less(insets.bottom, frameDistance.bottom),
+                trailing: less(insets.trailing, frameDistance.trailing)
+            ))
+        }
+        func uncovered(_ inset: CGFloat, _ margin: CGFloat, reached: Bool) -> CGFloat {
+            guard reached else { return 0 }
             let regionOffset = region == .window ? 0 : inset
-            return max(0, inset - regionOffset - (isAuto ? margin : 0))
+            return less(inset, regionOffset + (isAuto ? margin : 0))
         }
         return modes.passedDown(EdgeInsets(
-            top: uncovered(insets.top, margin.top),
-            leading: uncovered(insets.leading, margin.leading),
-            bottom: uncovered(insets.bottom, margin.bottom),
-            trailing: uncovered(insets.trailing, margin.trailing)
+            top: uncovered(insets.top, margin.top, reached: !isAuto || vertical == .start || fillsHeight),
+            leading: uncovered(insets.leading, margin.leading, reached: !isAuto || horizontal == .start || fillsWidth),
+            bottom: uncovered(insets.bottom, margin.bottom, reached: !isAuto || vertical == .end || fillsHeight),
+            trailing: uncovered(insets.trailing, margin.trailing, reached: !isAuto || horizontal == .end || fillsWidth)
         ))
+    }
+
+    /// Returns a frame's distance from each window edge, placed by its anchors within its margins.
+    ///
+    /// - Parameters:
+    ///   - frame: The frame's size, margins excluded.
+    ///   - window: The window's size.
+    /// - Returns: The distance on each edge.
+    func frameDistance(frame: CGSize, window: CGSize) -> EdgeInsets {
+        let top = Self.origin(length: frame.height, window: window.height, margins: (margin.top, margin.bottom), anchor: vertical)
+        let leading = Self.origin(length: frame.width, window: window.width, margins: (margin.leading, margin.trailing), anchor: horizontal)
+        return EdgeInsets(
+            top: top,
+            leading: leading,
+            bottom: window.height - top - frame.height,
+            trailing: window.width - leading - frame.width
+        )
+    }
+
+    /// Returns where a frame of `length` starts along an axis of `window`, within its margins.
+    private static func origin(
+        length: CGFloat,
+        window: CGFloat,
+        margins: (start: CGFloat, end: CGFloat),
+        anchor: Anchor
+    ) -> CGFloat {
+        switch anchor {
+        case .start: margins.start
+        case .end: window - margins.end - length
+        case .center: margins.start + (window - margins.start - margins.end - length) / 2
+        }
     }
 
     /// Returns `insets` with every edge zeroed that the placement doesn't keep clear of.
@@ -396,11 +459,7 @@ struct ThomasPlacementSafeArea: Equatable, Sendable {
         anchor: Anchor,
         keepsClear: (start: Bool, end: Bool)
     ) -> (start: CGFloat, end: CGFloat) {
-        let origin = switch anchor {
-        case .start: margins.start
-        case .end: window - margins.end - length
-        case .center: margins.start + (window - margins.start - margins.end - length) / 2
-        }
+        let origin = Self.origin(length: length, window: window, margins: margins, anchor: anchor)
         let start = keepsClear.start ? max(0, insets.start - origin) : 0
         let end = keepsClear.end ? max(0, origin + length - (window - insets.end)) : 0
         let shrink = min(length, start + end)

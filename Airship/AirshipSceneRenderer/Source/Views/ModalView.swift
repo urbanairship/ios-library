@@ -126,10 +126,10 @@ struct ModalView: View {
             vertical: placement.position?.vertical.alignment ?? .center
         )
 
-        let windowConstraints = ViewConstraints(
+        var windowConstraints = ViewConstraints(
             size: metrics.size,
             extendedBy: safeArea.regionExtension(insets),
-            safeAreaInsets: safeArea.handedDown(insets)
+            safeAreaInsets: EdgeInsets()
         )
 
         // The placement's border is drawn inside the size the author declared, so the content is
@@ -142,6 +142,15 @@ struct ModalView: View {
         let unclampedContentSize = unclampedContent.flatMap {
             $0.placement == placement && $0.region == regionSize ? $0.size : nil
         }
+        windowConstraints.safeAreaInsets = safeArea.handedDown(
+            insets,
+            frameDistance: Self.frameDistance(
+                placement: placement,
+                safeArea: safeArea,
+                windowConstraints: windowConstraints,
+                unclampedContentSize: unclampedContentSize
+            )
+        )
 
         // An auto axis keeps clear by margin so its ceiling drops; a declared length is shortened instead,
         // since a larger margin would also shrink what its percentage resolves against.
@@ -291,6 +300,56 @@ struct ModalView: View {
             return EdgeInsets()
         }
 
+        let footprint = Self.footprint(
+            placement: placement,
+            windowConstraints: windowConstraints,
+            unclampedContentSize: unclampedContentSize
+        )
+        let width = footprint.width
+        let height = footprint.height
+        let horizontalMargins = placement.margin?.horizontalMargins ?? 0
+        let verticalMargins = placement.margin?.verticalMargins ?? 0
+
+        let horizontal = ThomasPlacementSafeArea.Anchor(placement.position?.horizontal)
+        let vertical = ThomasPlacementSafeArea.Anchor(placement.position?.vertical)
+        var clearance = safeArea.intrusion(
+            frame: CGSize(width: width ?? 0, height: height ?? 0),
+            window: CGSize(width: windowWidth, height: windowHeight),
+            insets: insets,
+            horizontal: horizontal,
+            vertical: vertical
+        )
+
+        if !footprint.isWidthDeclared, let width, clearance.leading + clearance.trailing > 0 {
+            let slack = Self.slack(max(0, windowWidth - horizontalMargins - width), anchor: horizontal)
+            clearance.leading += slack.start
+            clearance.trailing += slack.end
+        }
+        if !footprint.isHeightDeclared, let height, clearance.top + clearance.bottom > 0 {
+            let slack = Self.slack(max(0, windowHeight - verticalMargins - height), anchor: vertical)
+            clearance.top += slack.start
+            clearance.bottom += slack.end
+        }
+        return clearance
+    }
+
+    /// Returns the frame's size on each axis, margins excluded, as laid out before any respected edge moves it in.
+    ///
+    /// A declared length is known without measuring. An `auto` length is the content's unclamped length, held
+    /// between the minimum and the ceiling, and is nil until that is measured.
+    ///
+    /// - Parameters:
+    ///   - placement: The placement.
+    ///   - windowConstraints: The region's constraints; its width and height must be known.
+    ///   - unclampedContentSize: The content's size measured on axes laid out without clearance, if known.
+    /// - Returns: The frame's width and height, and whether each was declared.
+    private static func footprint(
+        placement: ThomasPresentationInfo.Modal.Placement,
+        windowConstraints: ViewConstraints,
+        unclampedContentSize: CGSize?
+    ) -> Footprint {
+        let windowWidth = windowConstraints.width ?? 0
+        let windowHeight = windowConstraints.height ?? 0
         let strokeWidth = placement.border?.strokeWidth ?? 0
         let stroke = CGFloat(strokeWidth * 2)
         let declared = windowConstraints.contentConstraints(
@@ -336,27 +395,48 @@ struct ModalView: View {
             margins: verticalMargins
         )
 
-        let horizontal = ThomasPlacementSafeArea.Anchor(placement.position?.horizontal)
-        let vertical = ThomasPlacementSafeArea.Anchor(placement.position?.vertical)
-        var clearance = safeArea.intrusion(
-            frame: CGSize(width: width ?? 0, height: height ?? 0),
-            window: CGSize(width: windowWidth, height: windowHeight),
-            insets: insets,
-            horizontal: horizontal,
-            vertical: vertical
+        return Footprint(
+            width: width,
+            height: height,
+            isWidthDeclared: declared.width != nil,
+            isHeightDeclared: declared.height != nil
         )
+    }
 
-        if declared.width == nil, let width, clearance.leading + clearance.trailing > 0 {
-            let slack = Self.slack(max(0, windowWidth - horizontalMargins - width), anchor: horizontal)
-            clearance.leading += slack.start
-            clearance.trailing += slack.end
+    /// A frame's size on each axis, margins excluded; nil on an `auto` axis not yet measured.
+    private struct Footprint {
+        let width: CGFloat?
+        let height: CGFloat?
+        let isWidthDeclared: Bool
+        let isHeightDeclared: Bool
+    }
+
+    /// Returns the frame's distance from each window edge under `auto` in the window region, once its size is known.
+    ///
+    /// - Parameters:
+    ///   - placement: The placement.
+    ///   - safeArea: The placement's region and edge modes.
+    ///   - windowConstraints: The region's constraints.
+    ///   - unclampedContentSize: The content's size measured on axes laid out without clearance, if known.
+    /// - Returns: The distance on each edge, or nil when it isn't needed or the size isn't known yet.
+    private static func frameDistance(
+        placement: ThomasPresentationInfo.Modal.Placement,
+        safeArea: ThomasPlacementSafeArea,
+        windowConstraints: ViewConstraints,
+        unclampedContentSize: CGSize?
+    ) -> EdgeInsets? {
+        guard safeArea.isAuto, safeArea.region == .window,
+              let windowWidth = windowConstraints.width,
+              let windowHeight = windowConstraints.height
+        else {
+            return nil
         }
-        if declared.height == nil, let height, clearance.top + clearance.bottom > 0 {
-            let slack = Self.slack(max(0, windowHeight - verticalMargins - height), anchor: vertical)
-            clearance.top += slack.start
-            clearance.bottom += slack.end
-        }
-        return clearance
+        let size = footprint(placement: placement, windowConstraints: windowConstraints, unclampedContentSize: unclampedContentSize)
+        guard let width = size.width, let height = size.height else { return nil }
+        return safeArea.frameDistance(
+            frame: CGSize(width: width, height: height),
+            window: CGSize(width: windowWidth, height: windowHeight)
+        )
     }
 
     /// Returns how `slack` splits before and after a frame placed at `anchor`.

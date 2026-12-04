@@ -444,6 +444,31 @@ struct SafeAreaInsetsRenderingTest {
         #expect(child.snapshot.firstRow(x: 200, Self.red) == 80)
     }
 
+    @Test("auto lays a centred 99% modal out unclipped and hands down how far it reaches into each inset")
+    func autoNearlyFull() async throws {
+        // 99% of 400 is 396, centred from 2: 48 into the top inset and 32 into the bottom.
+        let placement = #""size": {"width": "100%", "height": "99%"}, "ignore_safe_area": true, "safe_area_insets": {"type": "auto"}"#
+        let frame = try await modal(placement)
+        #expect(frame.snapshot.firstRow(x: 200, Self.red) == 2)
+        #expect(frame.snapshot.lastRow(x: 200, Self.red) == 397)
+
+        let top = try await modal(placement, view: Self.respectingChild())
+        #expect(top.snapshot.firstRow(x: 200, Self.red) == 50)
+        let bottom = try await modal(placement, view: Self.respectingChild(vertical: "bottom"))
+        #expect(bottom.snapshot.lastRow(x: 200, Self.red) == 365)
+    }
+
+    @Test("auto hands down only the part of each inset a centred 90% modal covers")
+    func autoNinetyPercent() async throws {
+        // 90% of 400 is 360, centred from 20 to 380: 30 into the top inset and 14 into the bottom.
+        let placement = #""size": {"width": "100%", "height": "90%"}, "ignore_safe_area": true, "safe_area_insets": {"type": "auto"}"#
+        let frame = try await modal(placement)
+        #expect(frame.snapshot.firstRow(x: 200, Self.red) == 20)
+
+        let bottom = try await modal(placement, view: Self.respectingChild(vertical: "bottom"))
+        #expect(bottom.snapshot.lastRow(x: 200, Self.red) == 365)
+    }
+
     @Test("auto on a top-pinned modal hands down only the top inset")
     func autoTopPinned() async throws {
         let child = try await modal(
