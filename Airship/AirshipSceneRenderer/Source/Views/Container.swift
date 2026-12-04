@@ -100,6 +100,22 @@ fileprivate struct NewContainer: View {
         .thomasCommon(self.info)
     }
 
+    /// Returns our measured length on `axis`, clamped to the `maxWidth`/`maxHeight` we are given there.
+    ///
+    /// Unclamped, a ceiling that shrinks after the first pass never reaches us: the old measurement
+    /// becomes a `100%` item's floor and the item holds us at it. Not clamped on a scrolling axis,
+    /// where the maximum is the viewport and content is meant to measure past it.
+    ///
+    /// - Parameter axis: The axis to read.
+    /// - Returns: The measured length, clamped, or nil before we have been measured.
+    private func measuredLength(on axis: Axis) -> CGFloat? {
+        let axisSet: Axis.Set = axis == .vertical ? .vertical : .horizontal
+        let measured = axis == .vertical ? measuredSize?.height : measuredSize?.width
+        let ceiling = axis == .vertical ? constraints.maxHeight : constraints.maxWidth
+        guard let measured, let ceiling, !constraints.scrollingAxes.contains(axisSet) else { return measured }
+        return min(measured, ceiling)
+    }
+
     @ViewBuilder
     @MainActor
     private func childItem(_ index: Int, item: ThomasViewInfo.Container.Item) -> some View {
@@ -142,8 +158,8 @@ fileprivate struct NewContainer: View {
             // percent resolves to auto, the items size to their content, and there is nothing to
             // re-resolve on the next pass.
             .fillingMeasured(
-                width: horizontalLacksBasis ? nil : measuredSize?.width,
-                height: verticalLacksBasis ? nil : measuredSize?.height
+                width: horizontalLacksBasis ? nil : measuredLength(on: .horizontal),
+                height: verticalLacksBasis ? nil : measuredLength(on: .vertical)
             )
             // Our stroke was taken out of our own length before we got it, so this is the content
             // box already; the child's stroke comes out of the child's length the same way.
