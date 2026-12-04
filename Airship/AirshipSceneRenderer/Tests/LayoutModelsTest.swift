@@ -61,6 +61,35 @@ struct LayoutModelsTest {
     }
 
     @Test
+    func contentDescriptionDropsMalformedContextItems() throws {
+        let json = """
+            {
+                "presentation": {
+                    "type": "embedded",
+                    "embedded_id": "home",
+                    "default_placement": { "size": { "width": "100%", "height": "auto" } }
+                },
+                "version": 1,
+                "content_description": {
+                    "description": "Free shipping this weekend",
+                    "additional_context": [
+                        { "priority": -5 },
+                        "not an object",
+                        { "content": "Cart abandoned in the last 48 hours", "priority": -2 }
+                    ]
+                },
+                "view": { "type": "empty_view" }
+            }
+            """
+
+        let layout = try decode(json.data(using: .utf8)!)
+        #expect(layout.contentDescription?.description == "Free shipping this weekend")
+        #expect(layout.contentDescription?.additionalContext == [
+            ThomasAIContextItemInfo(content: "Cart abandoned in the last 48 hours", priority: -2)
+        ])
+    }
+
+    @Test
     func backgroundsOnContainer() throws {
         let json = """
             {
