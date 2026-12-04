@@ -234,3 +234,39 @@ struct PreferenceCenterDecoderTest {
     }
 }
 
+@Suite("Preference Center Channel Subscription Fetch")
+struct PreferenceCenterChannelSubscriptionFetchTest {
+
+    private func config(
+        items: [PreferenceCenterConfig.Item],
+        merge: Bool?
+    ) -> PreferenceCenterConfig {
+        PreferenceCenterConfig(
+            identifier: "prefs",
+            sections: [
+                .common(.init(id: "section", items: items))
+            ],
+            options: .init(mergeChannelDataToContact: merge)
+        )
+    }
+
+    private let contactItem = PreferenceCenterConfig.Item.contactSubscription(
+        .init(id: "item", subscriptionID: "news", scopes: [.app])
+    )
+
+    @Test
+    func mergedContactOnlyConfigFetchesChannelSubscriptions() {
+        #expect(config(items: [contactItem], merge: true).needsChannelSubscriptions())
+    }
+
+    @Test
+    func unmergedContactOnlyConfigSkipsChannelSubscriptions() {
+        #expect(!config(items: [contactItem], merge: false).needsChannelSubscriptions())
+        #expect(!config(items: [contactItem], merge: nil).needsChannelSubscriptions())
+    }
+
+    @Test
+    func mergedConfigWithoutSubscriptionsSkipsChannelSubscriptions() {
+        #expect(!config(items: [], merge: true).needsChannelSubscriptions())
+    }
+}

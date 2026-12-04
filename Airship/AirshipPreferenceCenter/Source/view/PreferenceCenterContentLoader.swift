@@ -67,7 +67,7 @@ final class PreferenceCenterContentLoader: ObservableObject {
         var channelSubscriptions: [String] = []
         var contactSubscriptions: [String: Set<ChannelScope>] = [:]
 
-        if config.containsChannelSubscriptions() {
+        if config.needsChannelSubscriptions() {
             channelSubscriptions = try await Airship.channel
                 .fetchSubscriptionLists()
         }
@@ -90,5 +90,17 @@ final class PreferenceCenterContentLoader: ObservableObject {
             channelSubscriptions: Set(channelSubscriptions),
             channelUpdates: channelUpdates
         )
+    }
+}
+
+extension PreferenceCenterConfig {
+    /// Merge mode reads channel subscriptions for app-scoped contact items,
+    /// so they're needed even without a channel subscription item.
+    func needsChannelSubscriptions() -> Bool {
+        if containsChannelSubscriptions() {
+            return true
+        }
+        return options?.mergeChannelDataToContact == true
+            && containsContactSubscriptions()
     }
 }
