@@ -44,17 +44,20 @@ final class DefaultThomasOutcomeProcessor: ThomasOutcomeProcessor {
     private let pagerState: PagerState?
     private let videoState: VideoState?
     private let asyncViewState: ThomasAsyncViewState?
+    private let subscriptionsState: SubscriptionsState?
     private let applyStateAction: (ThomasStateAction, ThomasFormField.Value?) -> Void
     
     init(
         pagerState: PagerState?,
         videoState: VideoState?,
         asyncViewState: ThomasAsyncViewState?,
+        subscriptionsState: SubscriptionsState? = nil,
         onStateAction: @Sendable @escaping @MainActor (ThomasStateAction, ThomasFormField.Value?) -> Void
     ) {
         self.pagerState = pagerState
         self.videoState = videoState
         self.asyncViewState = asyncViewState
+        self.subscriptionsState = subscriptionsState
         self.applyStateAction = onStateAction
     }
     
@@ -118,6 +121,8 @@ final class DefaultThomasOutcomeProcessor: ThomasOutcomeProcessor {
             delegate(.formAction(outcome))
         case .asyncView(let outcome):
             performAsyncView(outcome: outcome)
+        case .subscriptions(let outcome):
+            subscriptionsState?.perform(outcome)
         }
     }
     

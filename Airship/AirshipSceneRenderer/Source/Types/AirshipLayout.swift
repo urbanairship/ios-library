@@ -129,6 +129,7 @@ extension ThomasViewInfo {
         case .scoreToggleLayout(let info): (info.commonProperties, info.commonOverrides)
         case .asyncViewController(let info): (info.commonProperties, info.commonOverrides)
         case .videoController(let info): (info.commonProperties, info.commonOverrides)
+        case .subscriptionsController(let info): (info.commonProperties, info.commonOverrides)
         }
     }
 
@@ -176,6 +177,7 @@ extension ThomasViewInfo {
         case .scoreToggleLayout(let info): [info.properties.view]
         case .asyncViewController: nil
         case .videoController(let info): [info.properties.view]
+        case .subscriptionsController(let info): [info.properties.view]
         }
     }
 }

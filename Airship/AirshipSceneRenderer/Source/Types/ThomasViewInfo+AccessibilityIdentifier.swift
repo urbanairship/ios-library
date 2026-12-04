@@ -83,6 +83,8 @@ extension ThomasViewInfo {
             return info.properties.identifier
         case .videoController(let info):
             return info.properties.identifier
+        case .subscriptionsController(let info):
+            return info.properties.identifier
         }
     }
 }

@@ -338,6 +338,7 @@ private struct AnimationsOffExtensions: ThomasExtensions {
     var imageLoader: any ThomasImageLoader { base.imageLoader }
     var actionRunner: any ThomasActionRunner { base.actionRunner }
     var audienceEditor: any ThomasAudienceEditor { base.audienceEditor }
+    var subscriptionsProvider: any SubscriptionsProvider { base.subscriptionsProvider }
     var animationsEnabled: Bool { false }
     var randomSeed: String? { nil }
 #if !os(tvOS) && !os(watchOS)

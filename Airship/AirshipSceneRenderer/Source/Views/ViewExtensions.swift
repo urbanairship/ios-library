@@ -386,8 +386,10 @@ fileprivate extension ThomasViewInfo.BaseInfo {
     var hasBackground: Bool {
         return commonProperties.border != nil ||
                commonProperties.backgroundColor != nil ||
+               commonProperties.shadow != nil ||
                (commonOverrides?.border?.isEmpty == false) ||
-               (commonOverrides?.backgroundColor?.isEmpty == false)
+               (commonOverrides?.backgroundColor?.isEmpty == false) ||
+               (commonOverrides?.shadow?.isEmpty == false)
     }
 }
 
@@ -410,7 +412,8 @@ extension View {
                     backgroundColorOverrides: commonOverrides?.backgroundColor,
                     border: commonProperties.border,
                     borderOverrides: commonOverrides?.border,
-                    shadow: nil
+                    shadow: commonProperties.shadow,
+                    shadowOverrides: commonOverrides?.shadow
                 )
             }
 

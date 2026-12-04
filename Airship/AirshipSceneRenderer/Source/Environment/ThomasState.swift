@@ -18,6 +18,7 @@ final class ThomasState: ObservableObject {
     private let asyncViewState: ThomasAsyncViewState?
     private let environmentState: ThomasEnvironmentState?
     private let gridState: ThomasGridState?
+    private let subscriptionsState: SubscriptionsState?
 
     // On-device AI status source. Not a state object — its value is streamed from
     // the executor and bridged onto a publisher below.
@@ -42,6 +43,7 @@ final class ThomasState: ObservableObject {
         fileprivate var aiStatus: SceneAIStatus?
         fileprivate var environment: ThomasEnvironmentState.Values?
         fileprivate var grid: AirshipJSON?
+        fileprivate var subscriptionsStatus: SubscriptionsState.Status?
 
         /// Generates the final AirshipJSON based strictly on this snapshot data
         func toAirshipJSON() -> AirshipJSON {
@@ -95,6 +97,10 @@ final class ThomasState: ObservableObject {
                 result["$ai"] = .object(["current": encoded])
             }
 
+            if let subscriptionsStatus {
+                result["$subscriptions"] = ["current": subscriptionsStatus.json]
+            }
+
             if let grid {
                 result[ThomasGridState.stateKey] = grid
             }
@@ -119,6 +125,7 @@ final class ThomasState: ObservableObject {
         asyncViewState: ThomasAsyncViewState? = nil,
         environmentState: ThomasEnvironmentState? = nil,
         gridState: ThomasGridState? = nil,
+        subscriptionsState: SubscriptionsState? = nil,
         sceneAIExecutor: (any SceneAIExecutor)? = nil,
         onStateChange: @escaping @Sendable @MainActor (AirshipJSON) -> Void
     ) {
@@ -129,6 +136,7 @@ final class ThomasState: ObservableObject {
         self.asyncViewState = asyncViewState
         self.environmentState = environmentState
         self.gridState = gridState
+        self.subscriptionsState = subscriptionsState
         self.sceneAIExecutor = sceneAIExecutor
         self.onStateChange = onStateChange
         
@@ -136,6 +144,7 @@ final class ThomasState: ObservableObject {
             pagerState: pagerState,
             videoState: videoState,
             asyncViewState: asyncViewState,
+            subscriptionsState: subscriptionsState,
             onStateAction: { @MainActor [weak mutableState] action, formFieldValue in
                 action.performOn(mutableState, fieldValue: formFieldValue)
             }
@@ -155,7 +164,8 @@ final class ThomasState: ObservableObject {
             mutableStateValue: mutableState?.state,
             asyncViewStatus: asyncViewState?.status,
             environment: environmentState?.values,
-            grid: gridState.map { ThomasGridState.json(conditions: $0.chosen) }
+            grid: gridState.map { ThomasGridState.json(conditions: $0.chosen) },
+            subscriptionsStatus: subscriptionsState?.status
         )
     }
 
@@ -170,6 +180,7 @@ final class ThomasState: ObservableObject {
         aiStatusSubject.sink { [weak self] in self?.updateSnapshot(aiStatus: $0) }.store(in: &subscriptions)
         environmentState?.$values.sink { [weak self] in self?.updateSnapshot(environment: $0) }.store(in: &subscriptions)
         gridState?.$chosen.sink { [weak self] in self?.updateSnapshot(grid: ThomasGridState.json(conditions: $0)) }.store(in: &subscriptions)
+        subscriptionsState?.$status.sink { [weak self] in self?.updateSnapshot(subscriptionsStatus: $0) }.store(in: &subscriptions)
     }
 
     /// Bridges the executor's `statusUpdates` async stream onto `aiStatusSubject`
@@ -196,7 +207,8 @@ final class ThomasState: ObservableObject {
         asyncViewStatus: ThomasAsyncViewState.Status? = nil,
         aiStatus: SceneAIStatus? = nil,
         environment: ThomasEnvironmentState.Values? = nil,
-        grid: AirshipJSON? = nil
+        grid: AirshipJSON? = nil,
+        subscriptionsStatus: SubscriptionsState.Status? = nil
     ) {
         // Update the snapshot with provided values
         if let val = formStatus { stateSnapshot.formStatus = val }
@@ -210,6 +222,7 @@ final class ThomasState: ObservableObject {
         if let val = aiStatus { stateSnapshot.aiStatus = val }
         if let val = environment { stateSnapshot.environment = val }
         if let val = grid { stateSnapshot.grid = val }
+        if let val = subscriptionsStatus { stateSnapshot.subscriptionsStatus = val }
 
         // Compute new output directly from the snapshot
         let newOutput = stateSnapshot.toAirshipJSON()
@@ -233,7 +246,8 @@ final class ThomasState: ObservableObject {
         videoState: VideoState? = nil,
         mutableState: MutableState? = nil,
         asyncViewState: ThomasAsyncViewState? = nil,
-        gridState: ThomasGridState? = nil
+        gridState: ThomasGridState? = nil,
+        subscriptionsState: SubscriptionsState? = nil
     ) -> ThomasState {
         let newFormState = formState ?? self.formState
         let newPagerState = pagerState ?? self.pagerState
@@ -241,6 +255,7 @@ final class ThomasState: ObservableObject {
         let newMutableState = mutableState ?? self.mutableState
         let newAsyncViewState = asyncViewState ?? self.asyncViewState
         let newGridState = gridState ?? self.gridState
+        let newSubscriptionsState = subscriptionsState ?? self.subscriptionsState
 
         // Return self if nothing changed to avoid redundant copies
         if newFormState === self.formState,
@@ -248,7 +263,8 @@ final class ThomasState: ObservableObject {
            newVideoState === self.videoState,
            newMutableState === self.mutableState,
            newAsyncViewState === self.asyncViewState,
-           newGridState === self.gridState {
+           newGridState === self.gridState,
+           newSubscriptionsState === self.subscriptionsState {
             return self
         }
 
@@ -260,6 +276,7 @@ final class ThomasState: ObservableObject {
             asyncViewState: newAsyncViewState,
             environmentState: self.environmentState,
             gridState: newGridState,
+            subscriptionsState: newSubscriptionsState,
             sceneAIExecutor: self.sceneAIExecutor,
             onStateChange: self.onStateChange
         )

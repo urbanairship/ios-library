@@ -111,6 +111,8 @@ struct ViewFactory: Sendable {
             AsyncViewController(info: info, constraints: constraints, resolver: extensions.asyncViewResolver, imageLoader: extensions.imageLoader)
         case .videoController(let info):
             VideoController(info: info, constraints: constraints)
+        case .subscriptionsController(let info):
+            SubscriptionsController(info: info, constraints: constraints)
         }
     }
 }
