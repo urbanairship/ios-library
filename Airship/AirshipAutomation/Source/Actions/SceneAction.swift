@@ -10,7 +10,7 @@ import Foundation
 /// Scene page action
 final class SceneAction: AirshipAction {
 
-    private static let productID: String = "scene_page"
+    private static let defaultProductID: String = "scene_page"
     private static let queue: String = "landing_page"
     private static let sendMetadataKey: String = "com.urbanairship.metadata"
 
@@ -56,10 +56,12 @@ final class SceneAction: AirshipAction {
     private struct ActionArgs: Decodable, Sendable {
         fileprivate var dsl: String
         fileprivate var reportingContext: AirshipJSON?
+        fileprivate var productID: String?
 
         enum CodingKeys: String, CodingKey {
             case dsl
             case reportingContext = "reporting_context"
+            case productID = "product_id"
         }
     }
 
@@ -94,7 +96,7 @@ final class SceneAction: AirshipAction {
             triggers: [AutomationTrigger.activeSession(count: 1)],
             priority: Int.min,
             bypassHoldoutGroups: true,
-            productID: Self.productID,
+            productID: args.productID ?? Self.defaultProductID,
             queue: Self.queue
         )
 

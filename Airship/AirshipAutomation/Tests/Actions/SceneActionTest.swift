@@ -191,6 +191,28 @@ struct SceneActionTests {
         }
     }
 
+    @Test("perform uses product_id from action args")
+    func performProductIDFromArgs() async throws {
+        try await confirmation(expectedCount: 1) { confirm in
+            let action = SceneAction(
+                scheduler: { schedule in
+                    #expect(schedule.productID == "custom_product")
+                    confirm()
+                }
+            )
+
+            let args = ActionArguments(
+                value: try AirshipJSON.from(
+                    json: #"{"dsl":"\#(compressedSceneBase64)","product_id":"custom_product"}"#
+                ),
+                situation: .manualInvocation
+            )
+
+            let result = try await action.perform(arguments: args)
+            #expect(result == nil)
+        }
+    }
+
     @Test("perform sets message source to pushAction")
     func performMessageSourceIsPushAction() async throws {
         try await confirmation(expectedCount: 1) { confirm in
