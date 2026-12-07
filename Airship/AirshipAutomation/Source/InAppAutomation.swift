@@ -50,6 +50,14 @@ public protocol InAppAutomation: AnyObject, Sendable {
     /// - Returns: The in-app automation corresponding to the provided group.
     func getSchedules(group: String) async throws -> [AutomationSchedule]
     
+    /// Adds `value` to the count of every manual trigger named `name`, firing any that reach their goal.
+    ///
+    /// Ignored when `value` is not a positive finite number or in-app automation is disabled by the privacy manager.
+    /// - Parameters:
+    ///   - name: The manual trigger name.
+    ///   - value: The amount to add.
+    func incrementManualTrigger(name: String, value: Double)
+
     /// Inapp Automation status updates. Possible values are upToDate, stale and outOfDate.
     var statusUpdates: AsyncStream<InAppAutomationUpdateStatus> { get async }
     
@@ -67,6 +75,14 @@ public protocol InAppAutomation: AnyObject, Sendable {
     /// - Note: For internal use only. :nodoc:
     @_spi(AirshipInternal)
     var viewTester: InAppMessageViewTester { get }
+}
+
+public extension InAppAutomation {
+    /// Adds 1 to the count of every manual trigger named `name`, firing any that reach their goal.
+    /// - Parameter name: The manual trigger name.
+    func incrementManualTrigger(name: String) {
+        incrementManualTrigger(name: name, value: 1)
+    }
 }
 
 @_spi(AirshipInternal)
@@ -210,6 +226,19 @@ final class DefaultInAppAutomation: InternalInAppAutomation, Sendable {
 
     func cancelSchedulesWith(type: AutomationSchedule.ScheduleType) async throws {
         try await self.engine.cancelSchedulesWith(type: type)
+    }
+
+    func incrementManualTrigger(name: String, value: Double) {
+        guard value.isFinite, value > 0 else {
+            AirshipLogger.warn("Ignoring manual trigger increment for \(name) with invalid value \(value)")
+            return
+        }
+
+        guard self.privacyManager.isEnabled(.inAppAutomation) else {
+            return
+        }
+
+        self.engine.incrementManualTrigger(name: name, value: value)
     }
 
     /// Gets the in-app automation with the provided schedule identifier.

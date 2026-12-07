@@ -31,6 +31,22 @@ public final class UAInAppAutomation: NSObject, Sendable {
         }
     }
 
+    /// Adds `value` to the count of every manual trigger named `name`, firing any that reach their goal.
+    /// - Parameters:
+    ///   - name: The manual trigger name.
+    ///   - value: The amount to add.
+    @objc
+    public func incrementManualTrigger(name: String, value: Double) {
+        Airship.inAppAutomation.incrementManualTrigger(name: name, value: value)
+    }
+
+    /// Adds 1 to the count of every manual trigger named `name`, firing any that reach their goal.
+    /// - Parameter name: The manual trigger name.
+    @objc
+    public func incrementManualTrigger(name: String) {
+        Airship.inAppAutomation.incrementManualTrigger(name: name)
+    }
+
     /// Display interval
     @objc
     @MainActor

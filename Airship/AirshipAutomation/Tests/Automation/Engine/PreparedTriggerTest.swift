@@ -84,6 +84,86 @@ struct PreparedTriggerTest {
     }
     
     @Test
+    func testManualTriggerCountsIncrementsWithItsName() throws {
+        let trigger = ManualAutomationTrigger(name: "level-up", goal: 3)
+        let instance = makeTrigger(trigger: .manual(trigger))
+        instance.activate()
+
+        #expect(instance.process(event: .manualTriggerIncrement(name: "other", value: 5)) == nil)
+        #expect(instance.process(event: .event(type: .appInit)) == nil)
+
+        var result = instance.process(event: .manualTriggerIncrement(name: "level-up", value: 2))
+        #expect(2 == result?.triggerData.count)
+        #expect(result?.triggerResult == nil)
+
+        result = instance.process(event: .manualTriggerIncrement(name: "level-up", value: 1))
+        #expect(0 == result?.triggerData.count)
+        let report = try #require(result?.triggerResult)
+        #expect(AirshipTriggerContext(type: "manual", goal: 3, event: .string("level-up")) == report.triggerInfo.context)
+    }
+
+    @Test
+    func testManualTriggerAsCompoundChild() throws {
+        let json = """
+        {
+          "id": "compound",
+          "type": "or",
+          "goal": 1,
+          "children": [
+            { "trigger": { "id": "manual", "type": "manual", "name": "level-up", "goal": 2 } }
+          ]
+        }
+        """
+        let trigger = try JSONDecoder().decode(AutomationTrigger.self, from: Data(json.utf8))
+        let instance = makeTrigger(trigger: trigger)
+        instance.activate()
+
+        #expect(instance.process(event: .manualTriggerIncrement(name: "level-up", value: 1))?.triggerResult == nil)
+        #expect(instance.process(event: .manualTriggerIncrement(name: "level-up", value: 1))?.triggerResult != nil)
+    }
+
+    @Test
+    func testManualTriggerJSON() throws {
+        let json = """
+        { "id": "manual-id", "type": "manual", "name": "level-up", "goal": 2 }
+        """
+        let trigger = try JSONDecoder().decode(AutomationTrigger.self, from: Data(json.utf8))
+        #expect(trigger == .manual(ManualAutomationTrigger(id: "manual-id", name: "level-up", goal: 2)))
+        #expect("manual" == trigger.type)
+
+        let roundTripped = try JSONDecoder().decode(AutomationTrigger.self, from: JSONEncoder().encode(trigger))
+        #expect(trigger == roundTripped)
+    }
+
+    @Test
+    func testManualTriggerBackfilledIdentifierIncludesName() throws {
+        func parse(_ name: String) throws -> AutomationTrigger {
+            let json = "{ \"type\": \"manual\", \"name\": \"\(name)\", \"goal\": 1 }"
+            let trigger = try JSONDecoder().decode(AutomationTrigger.self, from: Data(json.utf8))
+            #expect(trigger.shouldBackFillIdentifier)
+            return trigger.backfilledIdentifier(executionType: .execution)
+        }
+
+        #expect(try parse("a").id == parse("a").id)
+        #expect(try parse("a").id != parse("b").id)
+    }
+
+    @Test
+    func testManualTriggerBackfilledIdentifierMatchesAndroid() throws {
+        let json = #"{ "type": "manual", "name": "level-up", "goal": 2 }"#
+        let trigger = try JSONDecoder().decode(AutomationTrigger.self, from: Data(json.utf8))
+
+        #expect(
+            trigger.backfilledIdentifier(executionType: .execution).id ==
+            "ea5816b6b3a8a06f4e10cd02d918c0b077330532f7e960a3416a809030e01fa9"
+        )
+        #expect(
+            trigger.backfilledIdentifier(executionType: .delayCancellation).id ==
+            "c5549b991a4c69e0d886c1c6239825e228b7e4411ec8bf51917e61bcc1e47d3b"
+        )
+    }
+
+    @Test
     func testProcessEventDoesNothing() {
         let trigger = EventAutomationTrigger(type: .appInit, goal: 1)
 

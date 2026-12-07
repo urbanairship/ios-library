@@ -164,6 +164,14 @@ struct AutomationEventFeedTest: @unchecked Sendable {
     }
     
     @Test
+    func testIncrementManualTrigger() async throws {
+        subject.incrementManualTrigger(name: "level-up", value: 2)
+
+        let events = await takeNext()
+        #expect([AutomationEvent.manualTriggerIncrement(name: "level-up", value: 2)] == events)
+    }
+
+    @Test
     func testNoEventsIfNotAttached() async throws {
         var events = await takeNext()
         #expect(events.isEmpty)

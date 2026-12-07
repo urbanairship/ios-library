@@ -172,6 +172,8 @@ extension EventAutomationTrigger {
             }
 
             return evaluateResults(data: &data, increment: value)
+        case .manualTriggerIncrement:
+            return nil
         }
     }
 
@@ -226,6 +228,20 @@ extension EventAutomationTrigger {
             triggerID: self.id,
             isTriggered: data.count >= self.goal
         )
+    }
+}
+
+extension ManualAutomationTrigger {
+    fileprivate func matchEvent(_ event: AutomationEvent, data: inout TriggerData) -> MatchResult? {
+        guard
+            case .manualTriggerIncrement(let name, let value) = event,
+            name == self.name
+        else {
+            return nil
+        }
+
+        data.incrementCount(value)
+        return MatchResult(triggerID: self.id, isTriggered: data.count >= self.goal)
     }
 }
 
@@ -365,6 +381,8 @@ extension AutomationTrigger {
             compoundTrigger.matchEvent(event, data: &data)
         case .event(let eventTrigger):
             eventTrigger.matchEvent(event, data: &data)
+        case .manual(let manualTrigger):
+            manualTrigger.matchEvent(event, data: &data)
         }
 
         if resetOnTrigger, result?.isTriggered == true {

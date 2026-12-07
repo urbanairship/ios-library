@@ -80,6 +80,10 @@ actor AutomationEngine : AutomationEngineProtocol {
         }
     }
 
+    nonisolated func incrementManualTrigger(name: String, value: Double) {
+        self.eventFeed.incrementManualTrigger(name: name, value: value)
+    }
+
     func start() async {
         self.startTask = Task {
             do {
@@ -1034,6 +1038,9 @@ protocol AutomationEngineProtocol: Actor, Sendable {
     var schedules: [AutomationSchedule] { get async throws }
     func getSchedule(identifier: String) async throws -> AutomationSchedule?
     func getSchedules(group: String) async throws -> [AutomationSchedule]
+
+    /// Adds `value` to the count of every manual trigger named `name`.
+    nonisolated func incrementManualTrigger(name: String, value: Double)
 }
 
 fileprivate extension PreparedSchedule {

@@ -114,6 +114,17 @@ actor TestAutomationEngine: AutomationEngineProtocol {
     func getSchedules(group: String) async throws -> [AutomationSchedule] {
         throw AirshipErrors.error("Not implemented")
     }
+
+    nonisolated let manualTriggerIncrements: AirshipAtomicValue<[ManualTriggerIncrement]> = AirshipAtomicValue([])
+
+    struct ManualTriggerIncrement: Equatable, Sendable {
+        var name: String
+        var value: Double
+    }
+
+    nonisolated func incrementManualTrigger(name: String, value: Double) {
+        manualTriggerIncrements.update { $0.append(ManualTriggerIncrement(name: name, value: value)) }
+    }
     
     func scheduleConditionsChanged() {
 

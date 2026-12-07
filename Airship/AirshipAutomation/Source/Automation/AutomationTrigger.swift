@@ -93,6 +93,8 @@ public enum AutomationTrigger: Sendable, Codable, Equatable {
     case event(EventAutomationTrigger)
     /// Trigger that combines multiple triggers with a logical operator (and/or/chain).
     case compound(CompoundAutomationTrigger)
+    /// Trigger counted by ``InAppAutomation/incrementManualTrigger(name:value:)``.
+    case manual(ManualAutomationTrigger)
 
 
     public func encode(to encoder: any Encoder) throws {
@@ -100,6 +102,8 @@ public enum AutomationTrigger: Sendable, Codable, Equatable {
         case .event(let trigger):
             try trigger.encode(to: encoder)
         case .compound(let trigger):
+            try trigger.encode(to: encoder)
+        case .manual(let trigger):
             try trigger.encode(to: encoder)
         }
     }
@@ -111,7 +115,9 @@ public enum AutomationTrigger: Sendable, Codable, Equatable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let type = try container.decode(String.self, forKey: .type)
-        if CompoundAutomationTriggerType(rawValue: type) != nil {
+        if type == ManualAutomationTrigger.type {
+            self = try .manual(ManualAutomationTrigger(from: decoder))
+        } else if CompoundAutomationTriggerType(rawValue: type) != nil {
             self = try .compound(CompoundAutomationTrigger(from: decoder))
         } else {
             self = try .event(EventAutomationTrigger(from: decoder))
@@ -122,6 +128,7 @@ public enum AutomationTrigger: Sendable, Codable, Equatable {
         switch self {
         case .compound(let trigger): return trigger.id
         case .event(let trigger): return trigger.id
+        case .manual(let trigger): return trigger.id
         }
     }
 
@@ -129,6 +136,7 @@ public enum AutomationTrigger: Sendable, Codable, Equatable {
         switch self {
         case .compound(let trigger): return trigger.goal
         case .event(let trigger): return trigger.goal
+        case .manual(let trigger): return trigger.goal
         }
     }
 
@@ -136,6 +144,7 @@ public enum AutomationTrigger: Sendable, Codable, Equatable {
         switch self {
         case .compound(let trigger): return trigger.type.rawValue
         case .event(let trigger): return trigger.type.rawValue
+        case .manual: return ManualAutomationTrigger.type
         }
     }
 }
@@ -145,14 +154,21 @@ extension AutomationTrigger {
         switch self {
         case .compound(_): return false
         case .event(let trigger): return trigger.allowBackfillID
+        case .manual(let trigger): return trigger.allowBackfillID
         }
     }
 
     func backfilledIdentifier(executionType: TriggerExecutionType) -> AutomationTrigger {
+        switch self {
         /// compound triggers should have IDs
-        guard case .event(var eventTrigger) = self else { return self }
-        eventTrigger.backfillIdentifier(executionType: executionType)
-        return .event(eventTrigger)
+        case .compound: return self
+        case .event(var eventTrigger):
+            eventTrigger.backfillIdentifier(executionType: executionType)
+            return .event(eventTrigger)
+        case .manual(var manualTrigger):
+            manualTrigger.backfillIdentifier(executionType: executionType)
+            return .manual(manualTrigger)
+        }
     }
 }
 
@@ -266,6 +282,77 @@ public struct EventAutomationTrigger: Sendable, Codable, Equatable {
         self.id = AutomationTriggerHash.sha256Hash(
             input: components.joined(separator: ":")
         )
+        self.allowBackfillID = false
+    }
+}
+
+/// Trigger counted by ``InAppAutomation/incrementManualTrigger(name:value:)`` calls with a matching name.
+public struct ManualAutomationTrigger: Sendable, Codable, Equatable {
+    static let type: String = "manual"
+
+    /// The name that increments must match.
+    public var name: String
+
+    /// The trigger goal
+    public var goal: Double
+
+    var id: String
+
+    /// True only when the ID was generated while decoding JSON that had none.
+    fileprivate var allowBackfillID: Bool
+
+    /// Manual automation trigger initializer
+    /// - Parameters:
+    ///   - name: The name that increments must match.
+    ///   - goal: Trigger goal
+    public init(name: String, goal: Double) {
+        self.init(id: UUID().uuidString, name: name, goal: goal)
+    }
+
+    /// Used for tests
+    init(id: String, name: String, goal: Double) {
+        self.id = id
+        self.name = name
+        self.goal = goal
+        self.allowBackfillID = false
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case type
+        case name
+        case goal
+        case id
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.goal = try container.decode(Double.self, forKey: .goal)
+        if let id = try container.decodeIfPresent(String.self, forKey: .id) {
+            self.id = id
+            self.allowBackfillID = false
+        } else {
+            self.id = UUID().uuidString
+            self.allowBackfillID = true
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(Self.type, forKey: .type)
+        try container.encode(self.name, forKey: .name)
+        try container.encode(self.goal, forKey: .goal)
+        try container.encode(self.id, forKey: .id)
+    }
+
+    mutating func backfillIdentifier(executionType: TriggerExecutionType) {
+        guard self.allowBackfillID else {
+            return
+        }
+
+        // Sha256(manual:goal:execution_type:name)
+        let components = [Self.type, String(self.goal), executionType.rawValue, self.name]
+        self.id = AutomationTriggerHash.sha256Hash(input: components.joined(separator: ":"))
         self.allowBackfillID = false
     }
 }

@@ -7,6 +7,9 @@ import Foundation
 
 protocol AutomationEventFeedProtocol: Sendable {
     var feed: AsyncStream<AutomationEvent> { get }
+
+    /// Emits a ``AutomationEvent/manualTriggerIncrement(name:value:)`` on ``feed``.
+    func incrementManualTrigger(name: String, value: Double)
 }
 
 struct TriggerableState: Equatable, Codable {
@@ -21,10 +24,12 @@ struct TriggerableState: Equatable, Codable {
 enum AutomationEvent: Sendable, Equatable {
     case stateChanged(state: TriggerableState)
     case event(type: EventAutomationTriggerType, data: AirshipJSON? = nil, value: Double = 1.0)
-    
+    case manualTriggerIncrement(name: String, value: Double)
+
     var eventData: AirshipJSON? {
         switch self {
         case .event(_, let data, _): return data
+        case .manualTriggerIncrement(let name, _): return .string(name)
         default: return nil
         }
     }
@@ -88,6 +93,10 @@ final class AutomationEventFeed: AutomationEventFeedProtocol {
         return self
     }
     
+    nonisolated func incrementManualTrigger(name: String, value: Double) {
+        self.continuation.yield(.manualTriggerIncrement(name: name, value: value))
+    }
+
     @discardableResult
     func detach() -> Self {
         self.listenerTask?.cancel()
