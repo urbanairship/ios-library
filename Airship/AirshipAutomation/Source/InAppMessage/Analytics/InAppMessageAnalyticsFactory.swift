@@ -2,7 +2,7 @@
 
 import Foundation
 
-import AirshipCore
+@_spi(AirshipInternal) import AirshipCore
 @_spi(AirshipInternal) import AirshipScenes
 
 protocol InAppMessageAnalyticsFactoryProtocol: Sendable {
@@ -16,15 +16,18 @@ struct InAppMessageAnalyticsFactory: InAppMessageAnalyticsFactoryProtocol {
     private let eventRecorder: ThomasLayoutEventRecorder
     private let displayHistoryStore: any MessageDisplayHistoryStoreProtocol
     private let displayImpressionRuleProvider: any InAppDisplayImpressionRuleProvider
+    private let displayedEvents: AirshipAsyncChannel<InAppMessageDisplayedEvent>
 
     init(
         eventRecorder: ThomasLayoutEventRecorder,
         displayHistoryStore: any MessageDisplayHistoryStoreProtocol,
-        displayImpressionRuleProvider: any InAppDisplayImpressionRuleProvider
+        displayImpressionRuleProvider: any InAppDisplayImpressionRuleProvider,
+        displayedEvents: AirshipAsyncChannel<InAppMessageDisplayedEvent>
     ) {
         self.eventRecorder = eventRecorder
         self.displayHistoryStore = displayHistoryStore
         self.displayImpressionRuleProvider = displayImpressionRuleProvider
+        self.displayedEvents = displayedEvents
     }
 
     func makeAnalytics(
@@ -41,7 +44,8 @@ struct InAppMessageAnalyticsFactory: InAppMessageAnalyticsFactoryProtocol {
             historyStore: displayHistoryStore,
             displayHistory: await self.displayHistoryStore.get(
                 scheduleID: preparedScheduleInfo.scheduleID
-            )
+            ),
+            displayedEvents: displayedEvents
         )
     }
 }

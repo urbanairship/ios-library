@@ -1214,6 +1214,7 @@
 		99E8D7992B4F19BA0099B6F3 /* TextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99E8D7982B4F19BA0099B6F3 /* TextView.swift */; };
 		99E8D79B2B4F2FCE0099B6F3 /* InAppMessageTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99E8D79A2B4F2FCE0099B6F3 /* InAppMessageTheme.swift */; };
 		99E8D7BB2B50A7C20099B6F3 /* InAppMessageViewDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99E8D7BA2B50A7C20099B6F3 /* InAppMessageViewDelegate.swift */; };
+		D15A00012F0A00010000AAA1 /* InAppMessageDisplayedEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15A00022F0A00010000AAA2 /* InAppMessageDisplayedEvent.swift */; };
 		99E8D7BD2B50AA060099B6F3 /* InAppMessageEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99E8D7BC2B50AA060099B6F3 /* InAppMessageEnvironment.swift */; };
 		99E8D7BF2B50C2C10099B6F3 /* ButtonGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99E8D7BE2B50C2C10099B6F3 /* ButtonGroup.swift */; };
 		99E8D7C12B50E5F40099B6F3 /* InAppMessageRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99E8D7C02B50E5F40099B6F3 /* InAppMessageRootView.swift */; };
@@ -2915,6 +2916,7 @@
 		99E8D79A2B4F2FCE0099B6F3 /* InAppMessageTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppMessageTheme.swift; sourceTree = "<group>"; };
 		99E8D79C2B4F9E830099B6F3 /* InAppMessageThemeTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppMessageThemeTest.swift; sourceTree = "<group>"; };
 		99E8D7BA2B50A7C20099B6F3 /* InAppMessageViewDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppMessageViewDelegate.swift; sourceTree = "<group>"; };
+		D15A00022F0A00010000AAA2 /* InAppMessageDisplayedEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppMessageDisplayedEvent.swift; sourceTree = "<group>"; };
 		99E8D7BC2B50AA060099B6F3 /* InAppMessageEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppMessageEnvironment.swift; sourceTree = "<group>"; };
 		99E8D7BE2B50C2C10099B6F3 /* ButtonGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ButtonGroup.swift; sourceTree = "<group>"; };
 		99E8D7C02B50E5F40099B6F3 /* InAppMessageRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppMessageRootView.swift; sourceTree = "<group>"; };
@@ -5555,6 +5557,7 @@
 				99E6EF692B8E36BA0006326A /* InAppMessageValidation.swift */,
 				99E8D7BC2B50AA060099B6F3 /* InAppMessageEnvironment.swift */,
 				99E8D7BA2B50A7C20099B6F3 /* InAppMessageViewDelegate.swift */,
+				D15A00022F0A00010000AAA2 /* InAppMessageDisplayedEvent.swift */,
 				6EDF1DA32B2A2C6F00E23BC4 /* InAppMessageColor.swift */,
 				6EDF1D9D2B2A2A5900E23BC4 /* InAppMessageDisplayContent.swift */,
 				6EDF1D942B2A25A000E23BC4 /* Info */,
@@ -7306,6 +7309,7 @@
 				94549BC586175B2F71A1335F /* DisplayActivityTracker.swift in Sources */,
 				990A09942B5CA5B700244D90 /* InAppMessageExtensions.swift in Sources */,
 				99E8D7BB2B50A7C20099B6F3 /* InAppMessageViewDelegate.swift in Sources */,
+				D15A00012F0A00010000AAA1 /* InAppMessageDisplayedEvent.swift in Sources */,
 				6EDF1DA42B2A2C6F00E23BC4 /* InAppMessageColor.swift in Sources */,
 				3231128729D5E67200CF0D86 /* FrequencyConstraint.swift in Sources */,
 				6E1528192B4DC3D000DF1377 /* InAppMessageAutomationPreparer.swift in Sources */,

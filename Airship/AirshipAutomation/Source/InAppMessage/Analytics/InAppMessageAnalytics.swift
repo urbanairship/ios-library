@@ -53,6 +53,8 @@ final class InAppMessageAnalytics: InAppMessageAnalyticsProtocol {
     private let eventRecorder: any ThomasLayoutEventRecorderProtocol
     private let isReportingEnabled: Bool
     private let date: any AirshipDateProtocol
+    private let message: InAppMessage
+    private let displayedEvents: AirshipAsyncChannel<InAppMessageDisplayedEvent>
 
     private let historyStore: any MessageDisplayHistoryStoreProtocol
     private let displayImpressionRule: InAppDisplayImpressionRule
@@ -67,9 +69,12 @@ final class InAppMessageAnalytics: InAppMessageAnalyticsProtocol {
         eventRecorder: any ThomasLayoutEventRecorderProtocol,
         historyStore: any MessageDisplayHistoryStoreProtocol,
         displayHistory: MessageDisplayHistory,
+        displayedEvents: AirshipAsyncChannel<InAppMessageDisplayedEvent> = AirshipAsyncChannel(),
         date: any AirshipDateProtocol = AirshipDate.shared
     ) {
         self.preparedScheduleInfo = preparedScheduleInfo
+        self.message = message
+        self.displayedEvents = displayedEvents
         self.messageID = Self.makeMessageID(
             message: message,
             scheduleID: preparedScheduleInfo.scheduleID,
@@ -147,6 +152,15 @@ final class InAppMessageAnalytics: InAppMessageAnalyticsProtocol {
 
 
             self.historyStore.set(displayHistory.value, scheduleID: preparedScheduleInfo.scheduleID)
+
+            // Ahead of the reporting check: apps get displays even when reporting is off.
+            let displayed = InAppMessageDisplayedEvent(
+                scheduleID: preparedScheduleInfo.scheduleID,
+                message: message,
+                campaigns: preparedScheduleInfo.campaigns
+            )
+            let channel = self.displayedEvents
+            Task { await channel.send(displayed) }
         }
 
 

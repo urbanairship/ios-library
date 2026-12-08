@@ -545,6 +545,94 @@ struct InAppMessageAnalyticsTest {
         let displayContexts = self.eventRecorder.eventData.map { $0.context!.display }
         #expect(displayContexts == expected)
     }
+
+    @Test
+    func testDisplayEmitsDisplayedEvent() async throws {
+        let channel = AirshipAsyncChannel<InAppMessageDisplayedEvent>()
+        var stream = await channel.makeStream().makeAsyncIterator()
+        let message = InAppMessage(
+            name: "name",
+            displayContent: .custom(.string("custom")),
+            source: .remoteData,
+            extras: .string("extras")
+        )
+
+        let analytics = InAppMessageAnalytics(
+            preparedScheduleInfo: preparedInfo,
+            message: message,
+            displayImpressionRule: .once,
+            eventRecorder: eventRecorder,
+            historyStore: historyStore,
+            displayHistory: MessageDisplayHistory(),
+            displayedEvents: channel
+        )
+
+        analytics.recordEvent(ThomasLayoutDisplayEvent(), layoutContext: nil)
+
+        let event = await stream.next()
+        #expect(event?.scheduleID == preparedInfo.scheduleID)
+        #expect(event?.message == message)
+        #expect(event?.campaigns == preparedInfo.campaigns)
+    }
+
+    @Test
+    func testDisplayedEventEmitsWhenReportingDisabled() async throws {
+        let channel = AirshipAsyncChannel<InAppMessageDisplayedEvent>()
+        var stream = await channel.makeStream().makeAsyncIterator()
+
+        let analytics = InAppMessageAnalytics(
+            preparedScheduleInfo: preparedInfo,
+            message: InAppMessage(
+                name: "name",
+                displayContent: .custom(.string("custom")),
+                isReportingEnabled: false
+            ),
+            displayImpressionRule: .once,
+            eventRecorder: eventRecorder,
+            historyStore: historyStore,
+            displayHistory: MessageDisplayHistory(),
+            displayedEvents: channel
+        )
+
+        analytics.recordEvent(ThomasLayoutDisplayEvent(), layoutContext: nil)
+
+        let event = await stream.next()
+        #expect(event?.scheduleID == preparedInfo.scheduleID)
+        #expect(eventRecorder.eventData.isEmpty)
+    }
+
+    @Test
+    func testNonDisplayEventDoesNotEmit() async throws {
+        let channel = AirshipAsyncChannel<InAppMessageDisplayedEvent>()
+        let stream = await channel.makeStream()
+
+        let analytics = InAppMessageAnalytics(
+            preparedScheduleInfo: preparedInfo,
+            message: InAppMessage(name: "name", displayContent: .custom(.string("custom"))),
+            displayImpressionRule: .once,
+            eventRecorder: eventRecorder,
+            historyStore: historyStore,
+            displayHistory: MessageDisplayHistory(),
+            displayedEvents: channel
+        )
+
+        analytics.recordEvent(TestThomasLayoutEvent(), layoutContext: nil)
+
+        let event = await withTaskGroup(of: InAppMessageDisplayedEvent?.self) { group in
+            group.addTask {
+                var iterator = stream.makeAsyncIterator()
+                return await iterator.next()
+            }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: 200_000_000)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+        #expect(event == nil)
+    }
 }
 
 final class EventRecorder: ThomasLayoutEventRecorderProtocol, @unchecked Sendable {

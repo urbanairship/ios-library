@@ -3,7 +3,7 @@
 public import Foundation
 
 @_spi(AirshipInternal) import AirshipBasement
-import AirshipCore
+@_spi(AirshipInternal) import AirshipCore
 
 /// In-app messaging
 public protocol InAppMessaging: AnyObject, Sendable {
@@ -53,6 +53,13 @@ public protocol InAppMessaging: AnyObject, Sendable {
     /// internally to fail open instead.
     @MainActor
     var onCheckSuppression: (@Sendable (_ message: InAppMessage, _ scheduleID: String) async throws -> SuppressionResult)? { get set }
+
+    /// Emits each time an in-app message becomes visible on screen.
+    ///
+    /// Emits for every message source, even when reporting is disabled on the message or analytics is disabled in
+    /// the privacy manager. Only events emitted after the stream is created are received, and a consumer that falls
+    /// behind drops the oldest events.
+    var messageDisplayedEvents: AsyncStream<InAppMessageDisplayedEvent> { get }
 }
 
 public extension InAppMessaging {
@@ -61,6 +68,10 @@ public extension InAppMessaging {
         get { nil }
         set { }
     }
+
+    var messageDisplayedEvents: AsyncStream<InAppMessageDisplayedEvent> {
+        AsyncStream { $0.finish() }
+    }
 }
 
 
@@ -68,6 +79,16 @@ final class DefaultInAppMessaging: InAppMessaging {
 
     let executor: InAppMessageAutomationExecutor
     let preparer: InAppMessageAutomationPreparer
+    private let displayedEvents: AirshipAsyncChannel<InAppMessageDisplayedEvent>
+
+    private static let displayedEventsBuffer: Int = 64
+
+    var messageDisplayedEvents: AsyncStream<InAppMessageDisplayedEvent> {
+        displayedEvents.makeNonIsolatedStream(
+            bufferPolicy: .bufferingNewest(Self.displayedEventsBuffer),
+            transform: { $0 }
+        )
+    }
 
     @MainActor
     let themeManager: InAppAutomationThemeManager = InAppAutomationThemeManager()
@@ -135,10 +156,12 @@ final class DefaultInAppMessaging: InAppMessaging {
     @MainActor
     init(
         executor: InAppMessageAutomationExecutor,
-        preparer: InAppMessageAutomationPreparer
+        preparer: InAppMessageAutomationPreparer,
+        displayedEvents: AirshipAsyncChannel<InAppMessageDisplayedEvent>
     ) {
         self.executor = executor
         self.preparer = preparer
+        self.displayedEvents = displayedEvents
     }
 
     @MainActor

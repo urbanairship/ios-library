@@ -38,6 +38,7 @@ public final class AutomationSDKModule: NSObject, AirshipSDKModule {
         let ledger = AutomationLedger(store: ledgerStore)
         let limitEvaluator = LedgerLimitEvaluator(store: ledgerStore)
         
+        let displayedEvents = AirshipAsyncChannel<InAppMessageDisplayedEvent>()
         let analyticsFactory = InAppMessageAnalyticsFactory(
             eventRecorder: eventRecorder,
             displayHistoryStore: MessageDisplayHistoryStore(
@@ -50,7 +51,8 @@ public final class AutomationSDKModule: NSObject, AirshipSDKModule {
                     }
                 }
             ),
-            displayImpressionRuleProvider: DefaultInAppDisplayImpressionRuleProvider()
+            displayImpressionRuleProvider: DefaultInAppDisplayImpressionRuleProvider(),
+            displayedEvents: displayedEvents
         )
         
         /// Preperation
@@ -140,7 +142,8 @@ public final class AutomationSDKModule: NSObject, AirshipSDKModule {
         
         let inAppMessaging = DefaultInAppMessaging(
             executor: messageExecutor,
-            preparer: messagePreparer
+            preparer: messagePreparer,
+            displayedEvents: displayedEvents
         )
         
         let legacyInAppMessaging = DefaultLegacyInAppMessaging(
