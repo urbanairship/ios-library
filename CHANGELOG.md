@@ -4,6 +4,19 @@
 [Migration Guides](https://github.com/urbanairship/ios-library/tree/main/Documentation/Migration)
 [All Releases](https://github.com/urbanairship/ios-library/releases)
 
+## Version 21.3.0 - December 7, 2026
+Minor release that adds manual automation triggers and a callback for displayed in-app messages and Scenes, along with fixes for Scenes, In-App Automation, Message Center, and contacts.
+
+### Changes
+- Added manual automation triggers. Call `InAppAutomation.incrementManualTrigger(name:value:)` to count toward a `manual` trigger's goal from your app's own code.
+- Added `InAppMessaging.messageDisplayedEvents`, which emits each time an in-app message or Scene becomes visible.
+- Added stacked icon support to Scenes.
+- Fixed several Scene layout, form, and state issues, including safe area handling and `form_input` values not reaching Scene state.
+- Fixed In-App Automation display limits not counting audience misses and deferred timeouts, and being lifted by unreadable ledger data.
+- Fixed Message Center Retry, load error display, and open lists not updating when Message Center is enabled or disabled.
+- Fixed channel subscription lists not being fetched when channel data is merged into the contact.
+- Fixed `AirshipPermissionsManager.statusUpdate(for:)` missing a permission change that happened while it was reading the starting status.
+
 ## Version 21.2.0 - November 13, 2026
 Minor release that adds aspect ratio sizing and item spacing to Scenes, along with fixes for Scenes and Message Center and tvOS and VoiceOver improvements.
 
